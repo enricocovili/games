@@ -10,13 +10,13 @@ export interface CatalogueGame {
   id: string;
   name: string;
   nameIt?: string;
-  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'coop';
+  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'dice' | 'coop';
   players: string;
-  deck: 'deck.it40' | 'deck.fr2' | 'deck.fr1' | 'deck.color' | 'deck.own';
+  deck: 'deck.it40' | 'deck.fr2' | 'deck.fr1' | 'deck.color' | 'deck.own' | 'deck.dice';
   minutes: number;
   thumb: ThumbCard[];
   chip?: boolean;
-  icon?: 'lighthouse' | 'signals';
+  icon?: 'lighthouse' | 'signals' | 'dice';
 }
 
 const it = (r: string, s: string): ThumbCard => ({ k: 'it', r, s });
@@ -25,7 +25,7 @@ const cm = (c: string, r: string): ThumbCard => ({ k: 'cm', c, r });
 const back: ThumbCard = { k: 'back' };
 const joker: ThumbCard = { k: 'fr', r: '', s: 'star', joker: true };
 
-export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'coop'] as const;
+export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'coop'] as const;
 
 export const GAMES: CatalogueGame[] = [
   { id: 'briscola', name: 'Briscola', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 10, thumb: [it('1', 'coppe'), it('3', 'denari')] },
@@ -40,6 +40,7 @@ export const GAMES: CatalogueGame[] = [
   { id: 'omaha', name: 'Omaha', cat: 'poker', players: '2–9', deck: 'deck.fr1', minutes: 30, thumb: [fr('A', 'spades'), fr('A', 'hearts'), fr('K', 'spades'), fr('K', 'hearts')] },
   { id: 'colormatch', name: 'Color match', nameIt: 'Colori', cat: 'shedding', players: '2–8', deck: 'deck.color', minutes: 15, thumb: [cm('teal', '7'), cm('coral', '4'), cm('violet', '+2')] },
   { id: 'crazy8', name: 'Crazy Eights', nameIt: 'Otto matto', cat: 'shedding', players: '2–7', deck: 'deck.fr1', minutes: 15, thumb: [fr('8', 'spades'), fr('8', 'hearts')] },
+  { id: 'rabbits', name: 'Rabbits', nameIt: 'Conigli', cat: 'dice', players: '2–7', deck: 'deck.dice', minutes: 20, thumb: [], icon: 'dice' },
   { id: 'lighthouse', name: 'Lighthouse', nameIt: 'Il Faro', cat: 'coop', players: '2–4', deck: 'deck.own', minutes: 20, thumb: [], icon: 'lighthouse' },
   { id: 'signals', name: 'Quiet Signals', nameIt: 'Segnali Silenziosi', cat: 'coop', players: '2–5', deck: 'deck.own', minutes: 25, thumb: [], icon: 'signals' },
 ];
@@ -77,7 +78,20 @@ export function pixelThumb(game: CatalogueGame): PixelPath[] {
   const IT: Record<string, string> = { denari: '#E0A800', coppe: '#D9262E', spade: '#1E6FD9', bastoni: '#1F9E4A' };
   const CM: Record<string, string> = { coral: '#E0532E', teal: '#0F9E88', violet: '#7B5CFF', ochre: '#C99A1E' };
 
-  if (game.icon) {
+  if (game.icon === 'dice') {
+    rect(0, 0, W, H, '#0B3D1E');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x * 3 + y * 5) % 11 === 0) put(x, y, '#14592E');
+    const pal = { K: '#000000', W: '#FFFFFF', P: '#111111', B: '#F2EBD9', D: '#6E6E6E', G: '#2F8A3A', R: '#FF8FB8' };
+    // burrow tile 27 with two rabbits
+    const bun = ['D...D', 'D...D', 'DDDDD', 'DBDBD', 'BDDDB'].map((r) => 'KBB' + r.replace(/\./g, 'B') + 'BBK');
+    blit(['KKKKKKKKKKK', 'KBBBBBBBBBK', 'KBPPPBPPPBK', 'KBBBPBBBPBK', 'KBPPPBBPBBK', 'KBPBBBBPBBK', 'KBPPPBBPBBK', 'KBBBBBBBBBK', 'KBPPPPPPPBK', 'KBBBBBBBBBK',
+      ...bun, 'KBBBBBBBBBK', ...bun, 'KKKKKKKKKKK'], 3, 3, null, pal);
+    // die showing 5
+    blit(['KKKKKKKKK', 'KWWWWWWWK', 'KWPWWWPWK', 'KWWWWWWWK', 'KWWWPWWWK', 'KWWWWWWWK', 'KWPWWWPWK', 'KWWWWWWWK', 'KKKKKKKKK'], 16, 16, null, pal);
+    // die showing a rabbit
+    const head = ['.KK...KK.', 'KWRK.KRWK', 'KWRK.KRWK', 'KWRK.KRWK', '.KWKKKWK.', 'KWWWWWWWK', 'KWKWWWKWK', 'KWWWRWWWK', 'KRWWKWWRK', '.KWWWWWK.', '..KKKKK..'];
+    blit(['KKKKKKKKKKKKK', 'KGGGGGGGGGGGK', ...head.map((r) => 'KG' + r.replace(/\./g, 'G') + 'GK'), 'KGGGGGGGGGGGK', 'KKKKKKKKKKKKK'], 26, 5, null, pal);
+  } else if (game.icon) {
     rect(0, 0, W, H, '#000000');
     [[3, 3], [35, 5], [8, 22], [31, 24], [22, 2]].forEach((p) => put(p[0], p[1], '#5A5A5A'));
     const pal = { W: '#F2F2F2', R: '#D9262E', Y: '#FFD400', K: '#3A3A3A', G: '#5A5A5A', B: '#1E6FD9' };

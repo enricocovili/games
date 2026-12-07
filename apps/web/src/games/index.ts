@@ -14,6 +14,8 @@ import { SignalsTable } from './signals/Table';
 import { signalsRulesText } from './signals/rules';
 import { ScopaTable } from './scopa/Table';
 import { scopaRulesText } from './scopa/rules';
+import { RabbitsTable } from './rabbits/Table';
+import { rabbitsRulesText } from './rabbits/rules';
 
 export interface RulesText { en: string[]; it: string[] }
 
@@ -33,4 +35,5 @@ export const WEB_GAMES: Record<string, WebGame> = {
   scopa: { Table: ScopaTable as ComponentType<{ m: MatchCtl }>, italian: true, rules: scopaRulesText, defaultCount: 2 },
   lighthouse: { Table: LighthouseTable as ComponentType<{ m: MatchCtl }>, rules: lighthouseRulesText, defaultCount: 2 },
   signals: { Table: SignalsTable as ComponentType<{ m: MatchCtl }>, rules: signalsRulesText, defaultCount: 3 },
+  rabbits: { Table: RabbitsTable as ComponentType<{ m: MatchCtl }>, rules: rabbitsRulesText, defaultCount: 3 },
 };

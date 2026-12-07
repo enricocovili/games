@@ -17,4 +17,6 @@ export * as scala40Rules from './games/scala40';
 export type { Scala40View, Scala40Action } from './games/scala40';
 export * as pinnacolaRules from './games/pinnacola';
 export type { PinView, PinAction } from './games/pinnacola';
+export * as rabbitsRules from './games/rabbits';
+export type { RabbitsView, RabbitsAction } from './games/rabbits';
 export * from './protocol';

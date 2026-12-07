@@ -110,6 +110,9 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 .card--dim { filter: brightness(0.55); }
 .card--pick { box-shadow: 0 0 0 2px #000, 0 0 0 5px var(--yellow), 3px 3px 0 rgba(0,0,0,0.55); }
 
+@keyframes rb-tumble { 0% { translate: -2px -3px; } 50% { translate: 2px 2px; } 100% { translate: -1px 3px; } }
+.rb-tile--btn { transition: transform 90ms steps(3, end); }
+.rb-tile--btn:hover, .rb-tile--btn:focus-visible { transform: translateY(-6px); }
 @keyframes a-blink { 50% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--r, 0deg)); } to { opacity: 1; transform: translate(0, 0) rotate(var(--r, 0deg)); } }
 @keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }

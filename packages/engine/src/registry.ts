@@ -6,6 +6,7 @@ import { briscola } from './games/briscola';
 import { lighthouse } from './games/lighthouse';
 import { signals } from './games/signals';
 import { scopa } from './games/scopa';
+import { rabbits } from './games/rabbits';
 
 export const registry = {
   scala40,
@@ -15,6 +16,7 @@ export const registry = {
   lighthouse,
   signals,
   scopa,
+  rabbits,
 } satisfies Record<string, GameEngine>;
 
 export type GameId = keyof typeof registry;
