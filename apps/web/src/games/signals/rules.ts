@@ -1,0 +1,38 @@
+import type { RulesText } from '../index';
+
+export const signalsRulesText: RulesText = {
+  en: [
+    '## Goal',
+    'A co-operative game for 2–5 players. Your night convoy talks only with lanterns. Complete 8 voyages before the hull takes 3 damage. Everybody wins or loses together.',
+    '## Cards',
+    '60 cards numbered 1 to 15, four copies each. Everyone holds 5 cards and draws back up to 5 after every voyage.',
+    '## A voyage',
+    'A target number appears. It is always within reach of the cards in your hands. You must hit it within a tolerance: ±3 for the first three voyages, ±2 for voyages 4–6, ±1 from the 7th on. Bigger convoys get a wider margin: 3 players ±5/±4/±2, 4 players ±6/±5/±3, 5 players ±7/±6/±4.',
+    '1. Lanterns. At the same time, everyone raises a lantern: red = I will play low (1–5), amber = middle (6–10), green = high (11–15). Lanterns stay hidden until everybody has chosen, then they are shown together.',
+    '2. Cards. At the same time, everyone secretly plays one card. Honest lantern: if you hold a card in the band you announced, you must play one of those. Only if you have none may you play any card.',
+    '3. Reveal. The cards are turned over together. If the sum is within the tolerance of the target, the voyage succeeds. Otherwise the hull takes 1 damage.',
+    '## Fog',
+    'Every third voyage is foggy: each player cannot see the lantern of one other player, chosen at random.',
+    '## Talking',
+    'No talking about your cards. The lanterns (and, online, the emotes) are your only signals.',
+    '## End',
+    'You win with the 8th successful voyage. You lose when the hull takes its 3rd damage.',
+  ],
+  it: [
+    '## Scopo',
+    'Un gioco cooperativo per 2–5 giocatori. Il vostro convoglio notturno comunica solo con le lanterne. Completate 8 viaggi prima che lo scafo subisca 3 danni. Si vince o si perde tutti insieme.',
+    '## Carte',
+    '60 carte numerate da 1 a 15, quattro copie ciascuna. Ognuno tiene 5 carte e ripesca fino a 5 dopo ogni viaggio.',
+    '## Un viaggio',
+    'Compare un numero: la rotta. È sempre raggiungibile con le carte che avete in mano. Dovete centrarla con una tolleranza: ±3 nei primi tre viaggi, ±2 dal 4° al 6°, ±1 dal 7° in poi. I convogli più grandi hanno più margine: in 3 ±5/±4/±2, in 4 ±6/±5/±3, in 5 ±7/±6/±4.',
+    '1. Lanterne. Tutti insieme alzate una lanterna: rossa = giocherò basso (1–5), ambra = medio (6–10), verde = alto (11–15). Le lanterne restano coperte finché tutti hanno scelto, poi si mostrano insieme.',
+    '2. Carte. Tutti insieme giocate di nascosto una carta. Lanterna onesta: se hai una carta della fascia che hai annunciato, devi giocare una di quelle. Solo se non ne hai puoi giocare qualsiasi carta.',
+    '3. Rivelazione. Le carte si girano insieme. Se la somma è dentro la tolleranza della rotta, il viaggio riesce. Altrimenti lo scafo subisce 1 danno.',
+    '## Nebbia',
+    'Un viaggio ogni tre c\'è nebbia: ognuno non vede la lanterna di un altro giocatore, scelto a caso.',
+    '## Parlare',
+    'Non si parla delle proprie carte. Le lanterne (e, online, le emote) sono gli unici segnali.',
+    '## Fine',
+    'Vincete con l\'8° viaggio riuscito. Perdete quando lo scafo subisce il 3° danno.',
+  ],
+};

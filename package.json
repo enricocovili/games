@@ -1,0 +1,24 @@
+{
+  "name": "tavolo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @tavolo/web",
+    "dev:server": "npm run dev -w @tavolo/server",
+    "build": "npm run build -w @tavolo/web && npm run build -w @tavolo/server",
+    "start": "node apps/server/dist/server.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/engine && tsc -p apps/web && tsc -p apps/server",
+    "cards": "node scripts/cards/build.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "sharp": "^0.33.5",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

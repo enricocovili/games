@@ -1,0 +1,6 @@
+# Caddy obtains and renews the TLS certificate automatically.
+# WebSocket upgrades on /ws are proxied transparently.
+games.enricocovili.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

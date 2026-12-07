@@ -1,0 +1,21 @@
+{
+  "name": "@tavolo/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/server.js --packages=external --alias:@tavolo/engine=../../packages/engine/src/index.ts"
+  },
+  "dependencies": {
+    "sirv": "^3.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@tavolo/engine": "*",
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.0",
+    "esbuild": "^0.24.0",
+    "tsx": "^4.19.0"
+  }
+}

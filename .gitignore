@@ -1,0 +1,7 @@
+node_modules
+dist
+scripts/cards/.src
+scripts/cards/.out
+test-results
+playwright-report
+*.log

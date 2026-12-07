@@ -1,0 +1,20 @@
+// Quick visual check: node e2e/shots.mjs <outdir> [baseUrl]
+import { chromium } from '@playwright/test';
+const out = process.argv[2];
+const base = process.argv[3] ?? 'http://localhost:8080';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto(base + '/');
+await page.waitForTimeout(600);
+await page.screenshot({ path: `${out}/menu.png` });
+await page.goto(base + '/play/briscola');
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/setup.png` });
+await page.getByRole('button', { name: /start/i }).first().click();
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${out}/briscola.png` });
+console.log(JSON.stringify(errors));
+await browser.close();

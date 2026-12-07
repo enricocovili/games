@@ -1,0 +1,369 @@
+import { CSSProperties, useEffect, useRef, useState } from 'react';
+import type { HoldemView, HoldemAction, LastAct } from '@tavolo/engine';
+import { MatchCtl } from '../match';
+import { useI18n } from '../../i18n';
+import { frenchDeck } from '../../cards/decks';
+import { Card, aspect } from '../../ui/Card';
+import { Felt, ResultOverlay } from '../../ui/Chrome';
+import { sfx } from '../../lib/sfx';
+import './strings';
+
+const W = 1120, H = 600;
+const CX = W / 2, CY = 292;
+const RX = 452, RY = 226;
+const OW = 46; // opponents' card width
+const MW = 76; // my card width
+const BW = 64; // board card width
+
+type T = (k: string, vars?: Record<string, string | number>) => string;
+
+function chipColor(n: number) {
+  if (n >= 5000) return '#7B5CFF';
+  if (n >= 1000) return '#FF3EA5';
+  if (n >= 200) return '#1F9E4A';
+  if (n >= 50) return '#3D6FB8';
+  return '#D9A520';
+}
+
+function Chip({ x, y, n }: { x: number; y: number; n: number }) {
+  return (
+    <div className="anim-fade" style={{ position: 'absolute', left: x, top: y, transform: 'translate(-50%, -50%)', zIndex: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 22, lineHeight: '22px', color: '#F2F2F2', textShadow: '2px 2px 0 #000', whiteSpace: 'nowrap' }}>
+      <span aria-hidden="true" style={{ width: 14, height: 14, background: chipColor(n), boxShadow: 'inset 0 0 0 3px rgba(0,0,0,0.45), 0 0 0 2px #000' }} />
+      {n}
+    </div>
+  );
+}
+
+function Dealer({ x, y }: { x: number; y: number }) {
+  return (
+    <div aria-label="Dealer" style={{ position: 'absolute', left: x, top: y, width: 26, height: 26, zIndex: 9, background: '#F2F2F2', color: '#000', fontFamily: 'var(--pix)', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px #000, 3px 3px 0 rgba(0,0,0,0.5)' }}>D</div>
+  );
+}
+
+function actLabel(l: LastAct, t: T) {
+  return t(`holdem.act.${l.k}`, { n: l.amt });
+}
+
+function badgeColor(k: LastAct['k']) {
+  if (k === 'fold') return 'var(--grey)';
+  if (k === 'raise' || k === 'bet') return 'var(--yellow)';
+  if (k === 'allin') return 'var(--magenta)';
+  if (k === 'call') return 'var(--cyan)';
+  return '#9CFFB5';
+}
+
+function Badge({ text, color, x, y }: { text: string; color: string; x: number; y: number }) {
+  return (
+    <div className="anim-fade" style={{ position: 'absolute', left: x, top: y, transform: 'translateX(-50%)', zIndex: 9, fontFamily: 'var(--pix)', fontSize: 9, lineHeight: '9px', padding: '4px 6px', background: '#000', color, boxShadow: `0 0 0 2px ${color}`, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>
+      {text}
+    </div>
+  );
+}
+
+export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
+  const { t } = useI18n();
+  const deck = frenchDeck();
+  const v = m.view;
+  const prev = useRef<HoldemView | null>(null);
+  const [amount, setAmount] = useState(0);
+  const legal = v && m.myTurn ? v.legal : null;
+  const turnKey = v ? `${v.handNo}-${v.street}-${v.turn}-${v.curBet}` : '';
+
+  // sounds
+  useEffect(() => {
+    const p = prev.current;
+    if (v && p) {
+      if (v.handNo !== p.handNo) {
+        sfx('shuffle');
+        sfx('deal', [700, 820, 940, 1060]);
+      } else {
+        if (v.bets.some((b, i) => b > p.bets[i])) sfx('chip');
+        const nb = v.board.length - p.board.length;
+        if (nb > 0) sfx('deal', [0, 110, 220].slice(0, nb));
+        if (v.phase === 'show' && p.phase !== 'show' && v.me >= 0 && (v.summary?.won[v.me] ?? 0) > 0) sfx('coin');
+        if (v.folded.some((f, i) => f && !p.folded[i])) sfx('back');
+      }
+    } else if (v) {
+      sfx('shuffle');
+      sfx('deal', [700, 820, 940, 1060]);
+    }
+    prev.current = v;
+  }, [m.tick, v]);
+
+  // reset the raise amount whenever a new decision starts
+  useEffect(() => {
+    if (legal?.canRaise) setAmount(defaultRaise(v!, legal));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnKey, !!legal]);
+
+  // keyboard shortcuts
+  useEffect(() => {
+    if (!legal) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tg = e.target as HTMLElement | null;
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'f' && !legal.canCheck) { e.preventDefault(); doAct({ t: 'fold' }); }
+      else if (k === 'c' || k === 'k') { e.preventDefault(); doAct(legal.canCheck ? { t: 'check' } : { t: 'call' }); }
+      else if (k === 'r' && legal.canRaise) { e.preventDefault(); doRaise(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (!v) return null;
+  const ar = aspect(deck, 'french');
+  const oh = Math.round(OW * ar), mh = Math.round(MW * ar), bh = Math.round(BW * ar);
+  const n = v.n;
+  const base = v.me >= 0 ? v.me : 0;
+  const name = (s: number) => (s === v.me ? t('common.you') : v.names[s]);
+  const potTotal = v.pot + v.bets.reduce((a, b) => a + b, 0);
+  const show = v.phase === 'show' || v.phase === 'over';
+  const sum = v.summary;
+  const mainWinners = sum ? (sum.pots.find((p) => !p.returned)?.winners ?? []) : [];
+  const bestCards = new Set(sum && sum.showdown ? mainWinners.flatMap((w) => sum.best[w] ?? []) : []);
+
+  function doAct(a: HoldemAction) {
+    if (!legal) return;
+    if (a.t !== 'fold') sfx('select');
+    m.act(a);
+  }
+  function doRaise(to = amount) {
+    if (!legal || !legal.canRaise) return;
+    const x = Math.max(legal.minTo, Math.min(legal.maxTo, Math.round(to)));
+    doAct({ t: 'raise', to: x });
+  }
+
+  const seatPos = (s: number) => {
+    const k = (s - base + n) % n;
+    const th = Math.PI / 2 + (k * 2 * Math.PI) / n;
+    return { x: CX + RX * Math.cos(th), y: CY + RY * Math.sin(th), k };
+  };
+
+  const els: JSX.Element[] = [];
+
+  // board
+  const bx0 = CX - (5 * BW + 4 * 10) / 2;
+  const by = CY - bh / 2 - 6;
+  for (let i = 0; i < 5; i++) {
+    const c = v.board[i];
+    if (c) els.push(<Card key={`b-${c}`} code={c} deck={deck} family="french" w={BW} x={bx0 + i * (BW + 10)} y={by} z={4} from={{ dx: 0, dy: -40 }} selected={bestCards.has(c)} label={c} />);
+    else els.push(<div key={`slot${i}`} className="slot" style={{ position: 'absolute', left: bx0 + i * (BW + 10), top: by, width: BW, height: bh, boxSizing: 'border-box', borderRadius: 4 }} />);
+  }
+  // pot
+  if (potTotal > 0) {
+    els.push(
+      <div key="pot" style={{ position: 'absolute', left: CX, top: by - 34, transform: 'translateX(-50%)', zIndex: 6, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--yellow)', fontFamily: 'var(--pix)', fontSize: 13, lineHeight: '16px', textShadow: '2px 2px 0 #000', whiteSpace: 'nowrap' }}>
+        <span aria-hidden="true" style={{ width: 14, height: 14, background: chipColor(potTotal), boxShadow: 'inset 0 0 0 3px rgba(0,0,0,0.45), 0 0 0 2px #000' }} />
+        {t('holdem.pot', { n: show && sum ? sum.pots.filter((p) => !p.returned).reduce((a, p) => a + p.amount, 0) : v.pot || potTotal })}
+      </div>,
+    );
+  }
+
+  for (let s = 0; s < n; s++) {
+    const { x, y, k } = seatPos(s);
+    const mine = k === 0 && v.me >= 0;
+    const out = v.out[s];
+    const folded = v.inHand[s] && v.folded[s];
+    const active = m.toAct.includes(s);
+    const hole = v.holes[s];
+    const cw = mine ? MW : OW, ch = mine ? mh : oh;
+    const cardsY = mine ? H - ch - 18 : y - ch / 2;
+    const cardsX = mine ? CX : x;
+    const winner = show && sum && sum.won[s] > 0;
+    const dim = out || (folded && !mine);
+
+    // hole cards
+    if (v.inHand[s] && (!folded || mine)) {
+      for (let j = 0; j < 2; j++) {
+        const code = hole ? hole[j] : null;
+        const off = mine ? (j === 0 ? -cw - 4 : 4) : (j === 0 ? -cw + 10 : -10);
+        const cx = cardsX + off;
+        els.push(
+          <Card key={`h${v.handNo}-${s}-${j}`} code={code} deck={deck} family="french" w={cw} x={cx} y={cardsY}
+            rot={mine ? 0 : j === 0 ? -5 : 5} z={mine ? 12 : 6 + j} dim={folded}
+            selected={!!code && bestCards.has(code) && mainWinners.includes(s)}
+            from={{ dx: CX - cx - cw / 2, dy: CY - cardsY - ch / 2 }} label={code ?? undefined} />,
+        );
+      }
+    }
+
+    // name plate
+    const plateX = mine ? CX + MW + 24 : x;
+    const plateY = mine ? H - 104 : cardsY + ch + 6;
+    const plate: CSSProperties = mine
+      ? { left: plateX, top: plateY }
+      : { left: plateX, top: plateY, transform: 'translateX(-50%)', alignItems: 'center' };
+    els.push(
+      <div key={`p${s}`} style={{ position: 'absolute', ...plate, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 2, opacity: dim ? 0.55 : 1 }}>
+        <span className={`tag ${active ? 'tag--turn' : ''}`} style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', ...(winner ? { boxShadow: '0 0 0 2px var(--yellow)' } : {}) }}>
+          {active ? '▶ ' : ''}{name(s)}
+        </span>
+        <span className="tag" style={{ background: 'rgba(0,0,0,0.55)', color: out ? 'var(--grey)' : '#9CFFB5', fontSize: 20, lineHeight: '20px', alignSelf: mine ? 'flex-start' : 'center' }}>
+          {out ? t('holdem.out') : v.stacks[s]}
+        </span>
+      </div>,
+    );
+
+    // badge: hand name at showdown, else last action
+    const cat = show && sum?.showdown ? sum.cats[s] : null;
+    const bX = mine ? plateX + 40 : x;
+    const bY = mine ? plateY - 28 : cardsY - 24;
+    if (cat !== null && cat !== undefined && hole) els.push(<Badge key={`bd${s}`} text={t(`holdem.cat.${cat}`)} color={winner ? 'var(--yellow)' : '#F2F2F2'} x={bX} y={bY} />);
+    else if (v.last[s] && !out) els.push(<Badge key={`bd${s}`} text={actLabel(v.last[s]!, t)} color={badgeColor(v.last[s]!.k)} x={bX} y={bY} />);
+    if (winner && sum) els.push(<Badge key={`w${s}`} text={`+${sum.won[s]}`} color="var(--yellow)" x={mine ? bX + 90 : x} y={mine ? bY : plateY + 52} />);
+
+    // bet in front
+    if (v.bets[s] > 0) {
+      const f = mine ? 0 : 0.42;
+      const bx = mine ? CX : x + (CX - x) * f;
+      const byy = mine ? H - mh - 46 : y + (CY - y) * f;
+      els.push(<Chip key={`c${s}`} x={bx} y={byy} n={v.bets[s]} />);
+    }
+
+    // dealer button
+    if (s === v.button && !out) {
+      const dx = mine ? CX - MW - 46 : x + (CX - x) * 0.18 + (x < CX ? 44 : -70);
+      const dy = mine ? H - mh - 8 : y + (CY - y) * 0.18 - 13;
+      els.push(<Dealer key="dealer" x={dx} y={dy} />);
+    }
+  }
+
+  // showdown / hand summary lines
+  if (v.phase === 'show' && sum) {
+    const lines = summaryLines(v, t, name);
+    els.push(
+      <div key="sum" className="anim-fade" style={{ position: 'absolute', left: CX, top: by + bh + 12, transform: 'translateX(-50%)', zIndex: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        {lines.map((l, i) => (
+          <span key={i} className="tag" style={{ color: i === 0 ? 'var(--yellow)' : '#F2F2F2', fontSize: i === 0 ? 24 : 21 }}>{l}</span>
+        ))}
+      </div>,
+    );
+  }
+
+  // status line
+  const st = t(['holdem.st.pre', 'holdem.st.flop', 'holdem.st.turn', 'holdem.st.river'][v.street]);
+  let status: string;
+  if (v.phase === 'bet') {
+    if (legal) status = legal.canCheck ? t('holdem.yourCheck', { st }) : legal.canRaise ? t('holdem.yourCall', { st, n: legal.toCall }) : t('holdem.yourCallOnly', { st, n: legal.toCall });
+    else if (v.me >= 0 && v.folded[v.me] && v.inHand[v.me]) status = t('holdem.folded');
+    else status = t('holdem.waiting', { st, name: name(v.turn) });
+  } else if (v.phase === 'deal') {
+    const ableCount = v.folded.filter((f, i) => v.inHand[i] && !f && !v.allIn[i]).length;
+    status = ableCount <= 1 ? t('holdem.runout') : t(`holdem.street.${v.street + 1}`);
+  } else if (v.phase === 'show' && sum) status = summaryLines(v, t, name)[0];
+  else status = m.result ? t('holdem.standings', { h: v.handNo }) : '';
+
+  // result
+  const res = m.result;
+  let overlay = null;
+  if (res && v.places) {
+    const outcome = v.me < 0 ? 'draw' : res.winners.includes(v.me) ? 'win' : 'loss';
+    const order = v.places.map((p, s) => ({ p, s })).sort((a, b) => a.p - b.p);
+    const detail = (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+        <span className="pix" style={{ fontSize: 11, color: 'var(--cyan)' }}>{t('holdem.standings', { h: v.handNo })}</span>
+        <ol style={{ margin: 0, padding: 0, listStyle: 'none', columns: n > 5 ? 2 : 1, columnGap: 40, fontSize: 24, textAlign: 'left' }}>
+          {order.map(({ p, s }) => (
+            <li key={s} style={{ color: s === v.me ? 'var(--yellow)' : '#F2F2F2', whiteSpace: 'nowrap' }}>
+              {p}. {name(s)}{v.stacks[s] > 0 ? ` · ${t('holdem.chips', { n: v.stacks[s] })}` : ''}
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+    overlay = <ResultOverlay outcome={outcome} detail={detail} onAgain={m.again} />;
+  }
+
+  const sliderStep = Math.max(1, Math.round(v.bb / 2));
+  const snap = (x: number) => {
+    if (!legal) return x;
+    if (x >= legal.maxTo) return legal.maxTo;
+    const r = Math.round(x / sliderStep) * sliderStep;
+    return Math.max(legal.minTo, Math.min(legal.maxTo, r));
+  };
+  const quick = legal?.canRaise ? quickAmounts(v, legal) : [];
+  const raiseLabel = legal ? (amount >= legal.maxTo ? t('holdem.btn.allin', { n: legal.maxTo }) : v.curBet === 0 ? t('holdem.btn.bet', { n: amount }) : t('holdem.btn.raise', { n: amount })) : '';
+
+  return (
+    <>
+      <Felt w={W} h={H} label="Texas Hold’em">
+        {els}
+        {overlay}
+      </Felt>
+      <div className="statusbar">
+        <p role="status" className="status">{status}</p>
+        <span className="muted" style={{ fontSize: 22 }}>{t('holdem.blinds', { h: v.handNo, sb: v.sb, bb: v.bb, k: v.levelLeft })}</span>
+      </div>
+      {legal && (
+        <div role="group" aria-label={t('common.yourTurn')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 14 }}>
+          <button type="button" className="btn" style={{ ['--c' as string]: 'var(--red)' }} disabled={legal.canCheck} onClick={() => doAct({ t: 'fold' })}>
+            {t('holdem.btn.fold')}
+          </button>
+          <button type="button" className="btn" style={{ ['--c' as string]: 'var(--cyan)' }} onClick={() => doAct(legal.canCheck ? { t: 'check' } : { t: 'call' })} autoFocus>
+            {legal.canCheck ? t('holdem.btn.check') : legal.toCall >= v.stacks[v.me] ? t('holdem.btn.callAllIn', { n: legal.toCall }) : t('holdem.btn.call', { n: legal.toCall })}
+          </button>
+          {legal.canRaise && (
+            <>
+              <span aria-hidden="true" style={{ width: 2, height: 28, background: '#333', margin: '0 4px' }} />
+              {legal.minTo < legal.maxTo && quick.map((q, qi) => (
+                <button key={q.key} type="button" className={`btn ${amount === q.to && quick.findIndex((o) => o.to === amount) === qi ? 'btn--sel' : ''}`} style={{ fontSize: 10, minHeight: 36, padding: '0 10px' }}
+                  onClick={() => { setAmount(q.to); sfx('move'); }}>
+                  {t(`holdem.q.${q.key}`)}
+                </button>
+              ))}
+              {legal.minTo < legal.maxTo && <>
+              <input type="range" min={legal.minTo} max={legal.maxTo} step={1} value={amount} aria-label={t('holdem.amount')}
+                onChange={(e) => setAmount(snap(Number(e.target.value)))}
+                style={{ width: 180, accentColor: '#FFD400' }} />
+              <input type="number" className="term" min={legal.minTo} max={legal.maxTo} step={sliderStep} value={amount} aria-label={t('holdem.amount')}
+                onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                onBlur={() => setAmount((a) => Math.max(legal.minTo, Math.min(legal.maxTo, Math.round(a))))}
+                onKeyDown={(e) => { if (e.key === 'Enter') doRaise(); }}
+                style={{ width: 120 }} />
+              </>}
+              <button type="button" className="btn btn--fill" onClick={() => doRaise()} disabled={amount < legal.minTo || amount > legal.maxTo}>
+                {raiseLabel}
+              </button>
+            </>
+          )}
+          <span className="muted" style={{ fontSize: 20, marginLeft: 'auto' }}>{t('holdem.keys')}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function defaultRaise(v: HoldemView, L: NonNullable<HoldemView['legal']>) {
+  const pot = v.pot + v.bets.reduce((a, b) => a + b, 0);
+  const target = v.street === 0 && v.curBet <= v.bb ? v.bb * 3 : v.curBet + Math.round((pot + L.toCall) * 0.5);
+  const r = Math.round(target / Math.max(1, v.bb / 2)) * Math.max(1, v.bb / 2);
+  return Math.max(L.minTo, Math.min(L.maxTo, r));
+}
+
+function quickAmounts(v: HoldemView, L: NonNullable<HoldemView['legal']>) {
+  const pot = v.pot + v.bets.reduce((a, b) => a + b, 0);
+  const clamp = (x: number) => Math.max(L.minTo, Math.min(L.maxTo, Math.round(x)));
+  return [
+    { key: 'min', to: L.minTo },
+    { key: 'half', to: clamp(v.curBet + (pot + L.toCall) / 2) },
+    { key: 'pot', to: clamp(v.curBet + pot + L.toCall) },
+    { key: 'allin', to: L.maxTo },
+  ];
+}
+
+function summaryLines(v: HoldemView, t: T, name: (s: number) => string): string[] {
+  const sum = v.summary!;
+  const lines: string[] = [];
+  const pots = sum.pots.filter((p) => !p.returned);
+  pots.forEach((p, i) => {
+    const hand = p.cat !== null ? t(`holdem.cat.${p.cat}`) : '';
+    let line: string;
+    if (p.winners.length > 1) line = t('holdem.split', { names: p.winners.map(name).join(', '), n: p.amount, hand });
+    else if (p.winners[0] === v.me) line = hand ? t('holdem.youWinWith', { n: p.amount, hand }) : t('holdem.youWin', { n: p.amount });
+    else line = hand ? t('holdem.winsWith', { name: name(p.winners[0]), n: p.amount, hand }) : t('holdem.wins', { name: name(p.winners[0]), n: p.amount });
+    lines.push(i > 0 ? `${line} (${t('holdem.side')})` : line);
+  });
+  if (sum.busted.length) lines.push(t('holdem.busted', { names: sum.busted.map(name).join(', ') }));
+  return lines;
+}

@@ -1,0 +1,10 @@
+# If your server uses Traefik, add these labels to the tavolo service in docker-compose.yml
+# (and drop the "ports:" mapping; attach it to Traefik's network instead).
+services:
+  tavolo:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tavolo.rule=Host(`games.enricocovili.com`)
+      - traefik.http.routers.tavolo.entrypoints=websecure
+      - traefik.http.routers.tavolo.tls.certresolver=letsencrypt
+      - traefik.http.services.tavolo.loadbalancer.server.port=8080

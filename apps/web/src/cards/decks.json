@@ -1,0 +1,101 @@
+[
+  {
+    "id": "napoletane",
+    "name": "Napoletane",
+    "family": "italian",
+    "width": 300,
+    "height": 496,
+    "hasBack": true,
+    "source": [
+      {
+        "title": "01 Asso di denari.jpg … 40 Dieci di Bastoni.jpg (40 files)",
+        "url": "https://commons.wikimedia.org/wiki/Category:Naples_deck",
+        "author": "Trocche100 at Italian Wikipedia",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:01_Asso_di_denari.jpg"
+      },
+      {
+        "title": "Carte Napoletane retro.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Carte_Napoletane_retro.jpg",
+        "author": "Trocche100 at Italian Wikipedia",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:Carte_Napoletane_retro.jpg"
+      }
+    ]
+  },
+  {
+    "id": "piacentine",
+    "name": "Piacentine",
+    "family": "italian",
+    "width": 300,
+    "height": 534,
+    "hasBack": false,
+    "source": [
+      {
+        "title": "Carte piacentine al completo.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Carte_piacentine_al_completo.jpg",
+        "author": "Florixc",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:Carte_piacentine_al_completo.jpg"
+      }
+    ]
+  },
+  {
+    "id": "bergamasche",
+    "name": "Bergamasche",
+    "family": "italian",
+    "width": 300,
+    "height": 545,
+    "hasBack": false,
+    "source": [
+      {
+        "title": "Carte bergamasche.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Carte_bergamasche.jpg",
+        "author": "the firm of Pietro Masenghini",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:Carte_bergamasche.jpg"
+      }
+    ]
+  },
+  {
+    "id": "bresciane",
+    "name": "Bresciane",
+    "family": "italian",
+    "width": 300,
+    "height": 649,
+    "hasBack": false,
+    "source": [
+      {
+        "title": "Carte bresciane al completo.png",
+        "url": "https://commons.wikimedia.org/wiki/File:Carte_bresciane_al_completo.png",
+        "author": "Florixc",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:Carte_bresciane_al_completo.png"
+      }
+    ]
+  },
+  {
+    "id": "french",
+    "name": "French (English pattern)",
+    "family": "french",
+    "width": 300,
+    "height": 450,
+    "hasBack": true,
+    "source": [
+      {
+        "title": "English pattern playing cards deck with extra cards.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck_with_extra_cards.svg",
+        "author": "Dbojan77",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      {
+        "title": "English pattern playing cards deck.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg",
+        "author": "Dmitry Fomin",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ]
+  }
+]

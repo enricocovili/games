@@ -1,0 +1,10 @@
+services:
+  tavolo:
+    build: .
+    image: tavolo:latest
+    container_name: tavolo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"   # only the reverse proxy talks to it
+    environment:
+      - PORT=8080
