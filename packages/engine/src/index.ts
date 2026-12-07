@@ -19,4 +19,6 @@ export * as pinnacolaRules from './games/pinnacola';
 export type { PinView, PinAction } from './games/pinnacola';
 export * as rabbitsRules from './games/rabbits';
 export type { RabbitsView, RabbitsAction } from './games/rabbits';
+export * as pigsRules from './games/pigs';
+export type { PigsView, PigsAction } from './games/pigs';
 export * from './protocol';

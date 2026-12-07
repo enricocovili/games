@@ -3,7 +3,7 @@ import { EMOTES } from '@tavolo/engine';
 import { useI18n } from '../i18n';
 import { useRoom } from '../net/useRoom';
 import { findGame, gameName } from '../catalogue';
-import { WEB_GAMES } from '../games';
+import { WEB_GAMES, useGameModule } from '../games';
 import { GameHeader } from '../ui/Chrome';
 import { usePref, K } from '../lib/prefs';
 import { sfx } from '../lib/sfx';
@@ -18,6 +18,8 @@ export function Room({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => { if (conn === 'open') send({ t: 'name', name: myName || 'Player' }); }, [myName, conn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gameId = room?.game ?? create?.game;
+  const mod = useGameModule(gameId && WEB_GAMES[gameId] ? gameId : undefined);
 
   if (error === 'notFound' && !room) {
     return (
@@ -34,13 +36,13 @@ export function Room({ code }: { code: string }) {
   const link = room ? `${location.origin}/r/${room.code}` : '';
   const connBadge = conn !== 'open' && <span className="tag" style={{ color: 'var(--red)' }}>{conn === 'lost' ? t('room.lost') : t('room.connecting')}</span>;
 
-  if (room?.started && match && web) {
+  if (room?.started && match && web && mod) {
     return (
-      <div className="page">
+      <div className="page page--game">
         <GameHeader title={title} subtitle={<>{t('room.title', { code: room.code })} {you === null && `· ${t('room.spectating')}`}</>} italian={web.italian} rulesFor={g!.id}
           extra={<>{connBadge}{room.isHost && match.result && <button type="button" className="btn" onClick={() => send({ t: 'lobby' })}>{t('room.backToRoom')}</button>}</>} />
-        <div style={{ position: 'relative' }}>
-          <web.Table m={match} />
+        <div className="game-body">
+          <mod.Table m={match} />
           <EmoteFeed emotes={emotes} names={room.seats.map((s) => s?.name ?? '')} />
         </div>
         {you !== null && (
@@ -111,8 +113,14 @@ export function Room({ code }: { code: string }) {
 
 function EmoteFeed({ emotes, names }: { emotes: { seat: number; e: string; at: number }[]; names: string[] }) {
   const [, force] = useState(0);
-  useEffect(() => { const i = setInterval(() => force((x) => x + 1), 1000); return () => clearInterval(i); }, []);
   const live = emotes.filter((x) => Date.now() - x.at < 4000).slice(-4);
+  // Re-render only to expire visible emotes, instead of ticking every second for the whole game.
+  const next = live.length ? Math.min(...live.map((x) => x.at)) + 4000 - Date.now() : null;
+  useEffect(() => {
+    if (next === null) return;
+    const id = setTimeout(() => force((x) => x + 1), Math.max(50, next));
+    return () => clearTimeout(id);
+  }, [next, emotes]);
   return (
     <div aria-live="polite" style={{ position: 'absolute', right: 24, top: 24, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 60, pointerEvents: 'none' }}>
       {live.map((x) => <span key={x.at + x.e} className="tag anim-fade" style={{ fontSize: 26 }}>{names[x.seat]} {x.e}</span>)}

@@ -1,0 +1,38 @@
+import type { RulesText } from '../index';
+
+export const pigsRulesText: RulesText = {
+  en: [
+    '## Goal',
+    'Six pigs race: pink, black, brown, white, spotted and ginger. Each player secretly backs some of them. When the first pig crosses the line, the player whose pig is furthest ahead wins.',
+    '## Setup',
+    'All pigs stand at the start. The track has spaces 1 to 10, then the finish.',
+    'Each player is dealt secret pigs at random: two each with 2 or 3 players, one each with 4 to 6. Pigs nobody owns still race. Keep yours hidden: nobody sees the others’ pigs until the end.',
+    'The deck has 42 cards: for each pig three +1 and two +2 cards, plus six jolly cards (any pig +1) and six mud cards (any pig −1). Everyone gets 4 cards.',
+    '## Your turn',
+    'Play exactly one card, then draw one. A colour card moves its own pig; for a jolly or mud card you choose which pig. When the deck runs out, the discards are shuffled into a new deck.',
+    'You may move any pig, not only your own: pushing someone else’s pig hides which ones you are backing.',
+    '## Hopping',
+    'Spaces 1 to 10 hold only one pig. A pig moving forward onto an occupied space hops on to the first free space beyond, so running into a pack carries it through the whole pack.',
+    'A muddy pig goes back: it lands on the first free space behind, or at the start. The start and the finish hold any number of pigs.',
+    '## End',
+    'The race ends as soon as a pig reaches the finish. Pigs are ranked by position. The winner is the player owning the furthest-ahead pig; with two pigs, your better one counts. If the best pigs are tied at the start, those players share the win.',
+    'At the end everyone’s secret pigs are revealed.',
+  ],
+  it: [
+    '## Scopo',
+    'Sei maiali corrono: rosa, nero, marrone, bianco, pezzato e fulvo. Ogni giocatore punta in segreto su alcuni di loro. Quando il primo maiale taglia il traguardo vince chi ha il maiale più avanti.',
+    '## Preparazione',
+    'Tutti i maiali partono dal via. La pista ha le caselle da 1 a 10, poi l’arrivo.',
+    'Ogni giocatore riceve a caso dei maiali segreti: due a testa in 2 o 3 giocatori, uno a testa da 4 a 6. Anche i maiali di nessuno corrono. Tieni nascosti i tuoi: nessuno vede quelli degli altri fino alla fine.',
+    'Il mazzo ha 42 carte: per ogni maiale tre carte +1 e due +2, più sei jolly (qualsiasi maiale +1) e sei carte fango (qualsiasi maiale −1). Ognuno riceve 4 carte.',
+    '## Il tuo turno',
+    'Gioca una sola carta, poi pescane una. Una carta colorata muove il suo maiale; con il jolly o il fango scegli tu quale. Quando il mazzo finisce, gli scarti vengono mescolati e formano un nuovo mazzo.',
+    'Puoi muovere qualsiasi maiale, non solo i tuoi: spingere quello di un altro nasconde su chi stai puntando.',
+    '## Salti',
+    'Le caselle da 1 a 10 tengono un solo maiale. Un maiale che avanza su una casella occupata salta alla prima casella libera più avanti: se finisce in un gruppo, lo scavalca tutto.',
+    'Un maiale nel fango torna indietro: si ferma sulla prima casella libera dietro, oppure al via. Il via e l’arrivo tengono quanti maiali si vuole.',
+    '## Fine',
+    'La corsa finisce appena un maiale arriva al traguardo. I maiali si classificano per posizione. Vince chi possiede il maiale più avanti; con due maiali conta il migliore. Se i maiali migliori sono pari al via, quei giocatori vincono insieme.',
+    'Alla fine si scoprono i maiali segreti di tutti.',
+  ],
+};

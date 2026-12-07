@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getEngine, makeRand, randomSeed, GameEngine, GameResult, IllegalAction, PlayerInfo } from '@tavolo/engine';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { makeRand, randomSeed, GameEngine, GameResult, IllegalAction, PlayerInfo } from '@tavolo/engine';
 import { sfx } from '../lib/sfx';
 
 export interface MatchPlayer { name: string; bot: boolean; connected?: boolean }
@@ -25,8 +25,7 @@ export interface MatchCtl<V = any, A = any> {
 
 const BOT_DELAY = 750;
 
-export function useLocalMatch(engineId: string, players: PlayerInfo[], options: unknown, humanSeat = 0): MatchCtl {
-  const engine = getEngine(engineId) as GameEngine;
+export function useLocalMatch(engine: GameEngine, players: PlayerInfo[], options: unknown, humanSeat = 0): MatchCtl {
   const [seed, setSeed] = useState(randomSeed);
   const [state, setState] = useState(() => engine.setup({ players, seed, options: options ?? engine.defaultOptions(players.length) }));
   const [tick, setTick] = useState(0);
@@ -73,15 +72,19 @@ export function useLocalMatch(engineId: string, players: PlayerInfo[], options: 
     commit(engine.setup({ players, seed: s, options: options ?? engine.defaultOptions(players.length) }));
   }, [engine, players, options, commit]);
 
-  const toAct = engine.toAct(state);
+  // Derived from the state only: stable across re-renders caused by local UI state (selection, hover, timers),
+  // so tables' effects keyed on the view don't re-run and the engine isn't re-queried on every render.
+  const view = useMemo(() => engine.view(state, humanSeat), [engine, state, humanSeat]);
+  const toAct = useMemo(() => engine.toAct(state), [engine, state]);
+  const result = useMemo(() => engine.result(state), [engine, state]);
   return {
-    view: engine.view(state, humanSeat),
+    view,
     seat: humanSeat,
     players,
     toAct,
     myTurn: toAct.includes(humanSeat),
     act,
-    result: engine.result(state),
+    result,
     again,
     online: false,
     error,

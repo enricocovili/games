@@ -1,4 +1,5 @@
-import { getEngine } from '@tavolo/engine';
+import { WEB_GAMES } from './games';
+import { PIG_PAL, PIG_ROWS } from './games/pigs/sprite';
 
 type ThumbCard =
   | { k: 'it'; r: string; s: string }
@@ -10,13 +11,13 @@ export interface CatalogueGame {
   id: string;
   name: string;
   nameIt?: string;
-  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'dice' | 'coop';
+  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'dice' | 'race' | 'coop';
   players: string;
   deck: 'deck.it40' | 'deck.fr2' | 'deck.fr1' | 'deck.color' | 'deck.own' | 'deck.dice';
   minutes: number;
   thumb: ThumbCard[];
   chip?: boolean;
-  icon?: 'lighthouse' | 'signals' | 'dice';
+  icon?: 'lighthouse' | 'signals' | 'dice' | 'pigs';
 }
 
 const it = (r: string, s: string): ThumbCard => ({ k: 'it', r, s });
@@ -25,7 +26,7 @@ const cm = (c: string, r: string): ThumbCard => ({ k: 'cm', c, r });
 const back: ThumbCard = { k: 'back' };
 const joker: ThumbCard = { k: 'fr', r: '', s: 'star', joker: true };
 
-export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'coop'] as const;
+export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'race', 'coop'] as const;
 
 export const GAMES: CatalogueGame[] = [
   { id: 'briscola', name: 'Briscola', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 10, thumb: [it('1', 'coppe'), it('3', 'denari')] },
@@ -41,11 +42,12 @@ export const GAMES: CatalogueGame[] = [
   { id: 'colormatch', name: 'Color match', nameIt: 'Colori', cat: 'shedding', players: '2–8', deck: 'deck.color', minutes: 15, thumb: [cm('teal', '7'), cm('coral', '4'), cm('violet', '+2')] },
   { id: 'crazy8', name: 'Crazy Eights', nameIt: 'Otto matto', cat: 'shedding', players: '2–7', deck: 'deck.fr1', minutes: 15, thumb: [fr('8', 'spades'), fr('8', 'hearts')] },
   { id: 'rabbits', name: 'Rabbits', nameIt: 'Conigli', cat: 'dice', players: '2–7', deck: 'deck.dice', minutes: 20, thumb: [], icon: 'dice' },
+  { id: 'pigs', name: 'Hopping Pigs', nameIt: 'Maiali salterini', cat: 'race', players: '2–6', deck: 'deck.own', minutes: 15, thumb: [], icon: 'pigs' },
   { id: 'lighthouse', name: 'Lighthouse', nameIt: 'Il Faro', cat: 'coop', players: '2–4', deck: 'deck.own', minutes: 20, thumb: [], icon: 'lighthouse' },
   { id: 'signals', name: 'Quiet Signals', nameIt: 'Segnali Silenziosi', cat: 'coop', players: '2–5', deck: 'deck.own', minutes: 25, thumb: [], icon: 'signals' },
 ];
 
-export const isReady = (id: string) => !!getEngine(id);
+export const isReady = (id: string) => id in WEB_GAMES;
 export const gameName = (g: CatalogueGame, lang: string) => (lang === 'it' && g.nameIt) || g.name;
 export const findGame = (id: string) => GAMES.find((g) => g.id === id);
 
@@ -53,7 +55,16 @@ export const findGame = (id: string) => GAMES.find((g) => g.id === id);
 
 export interface PixelPath { d: string; f: string }
 
+const thumbs = new Map<string, PixelPath[]>();
+
+/** Pixel art for a catalogue entry, computed once per game. */
 export function pixelThumb(game: CatalogueGame): PixelPath[] {
+  let p = thumbs.get(game.id);
+  if (!p) { p = drawThumb(game); thumbs.set(game.id, p); }
+  return p;
+}
+
+function drawThumb(game: CatalogueGame): PixelPath[] {
   const W = 40, H = 28;
   const g: (string | null)[][] = Array.from({ length: H }, () => Array<string | null>(W).fill(null));
   const put = (x: number, y: number, c: string) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
@@ -78,7 +89,16 @@ export function pixelThumb(game: CatalogueGame): PixelPath[] {
   const IT: Record<string, string> = { denari: '#E0A800', coppe: '#D9262E', spade: '#1E6FD9', bastoni: '#1F9E4A' };
   const CM: Record<string, string> = { coral: '#E0532E', teal: '#0F9E88', violet: '#7B5CFF', ochre: '#C99A1E' };
 
-  if (game.icon === 'dice') {
+  if (game.icon === 'pigs') {
+    // grass, a dirt lane with a chequered finish line, two pigs racing (the back one mid-hop)
+    rect(0, 0, W, H, '#14532D');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x * 3 + y * 5) % 11 === 0) put(x, y, '#1C6B3A');
+    rect(0, 13, W, 13, '#7A4A22');
+    for (let x = 0; x < W; x += 6) rect(x, 13, 3, 13, '#6A3E1A');
+    for (let y = 13; y < 26; y++) for (let x = 35; x < 39; x++) put(x, y, (x + y) % 2 ? '#FFFFFF' : '#111111');
+    blit(PIG_ROWS, 16, 14, null, PIG_PAL[0]);
+    blit(PIG_ROWS, 1, 4, null, PIG_PAL[4]);
+  } else if (game.icon === 'dice') {
     rect(0, 0, W, H, '#0B3D1E');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x * 3 + y * 5) % 11 === 0) put(x, y, '#14592E');
     const pal = { K: '#000000', W: '#FFFFFF', P: '#111111', B: '#F2EBD9', D: '#6E6E6E', G: '#2F8A3A', R: '#FF8FB8' };

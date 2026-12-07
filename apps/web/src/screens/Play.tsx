@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { getEngine, PlayerInfo } from '@tavolo/engine';
+import type { GameEngine, PlayerInfo } from '@tavolo/engine';
 import { useI18n } from '../i18n';
 import { usePref, K } from '../lib/prefs';
 import { findGame, gameName } from '../catalogue';
-import { WEB_GAMES } from '../games';
+import { GameModule, WEB_GAMES, useGameModule } from '../games';
 import { useLocalMatch } from '../games/match';
 import { botName } from '../games/names';
 import { GameHeader } from '../ui/Chrome';
@@ -15,14 +15,15 @@ export function Play({ id }: { id: string }) {
   const { t, lang } = useI18n();
   const g = findGame(id);
   const web = WEB_GAMES[id];
-  const engine = getEngine(id);
+  const mod = useGameModule(web ? id : undefined);
+  const engine = mod?.engine;
   const [myName, setMyName] = usePref(K.name, '');
   const [count, setCount] = useState(web?.defaultCount ?? 2);
   const [started, setStarted] = useState<{ players: PlayerInfo[] } | null>(null);
-  if (!g || !web || !engine) return <NotFound />;
+  if (!g || !web) return <NotFound />;
   const title = gameName(g, lang);
 
-  if (started) return <Running id={id} title={title} players={started.players} onQuit={() => setStarted(null)} />;
+  if (started && mod) return <Running mod={mod} italian={web.italian} id={id} title={title} players={started.players} onQuit={() => setStarted(null)} />;
 
   const start = () => {
     sfx('coin');
@@ -39,12 +40,12 @@ export function Play({ id }: { id: string }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
           <span className="pix" style={{ fontSize: 12, color: 'var(--cyan)', minWidth: 140 }}>{t('setup.players')}</span>
           <div role="radiogroup" aria-label={t('setup.players')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {engine.counts.map((n) => (
+            {(engine?.counts ?? []).map((n) => (
               <button key={n} type="button" role="radio" aria-checked={n === count} className={`btn ${n === count ? 'btn--sel' : ''}`}
                 onClick={() => { setCount(n); sfx('move'); }} style={{ minWidth: 48, justifyContent: 'center' }}>{n}</button>
             ))}
           </div>
-          {engine.teams?.(count) && <span className="muted">{t('common.team')} 2 × 2</span>}
+          {engine?.teams?.(count) && <span className="muted">{t('common.team')} 2 × 2</span>}
         </div>
         <label style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
           <span className="pix" style={{ fontSize: 12, color: 'var(--cyan)', minWidth: 140 }}>{t('setup.name')}</span>
@@ -52,7 +53,7 @@ export function Play({ id }: { id: string }) {
             onKeyDown={(e) => { if (e.key === 'Enter') start(); }} />
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
-          <button type="button" className="btn btn--fill btn--big" onClick={start} autoFocus>{t('setup.start')}</button>
+          <button type="button" className="btn btn--fill btn--big" onClick={start} disabled={!engine} autoFocus>{t('setup.start')}</button>
           <button type="button" className="btn" style={{ ['--c' as string]: 'var(--cyan)' }} onClick={() => { sfx('select'); navigate(`/r/new?game=${id}&n=${count}`); }}>
             {t('setup.online')}
           </button>
@@ -62,17 +63,17 @@ export function Play({ id }: { id: string }) {
   );
 }
 
-function Running({ id, title, players, onQuit }: { id: string; title: string; players: PlayerInfo[]; onQuit: () => void }) {
+function Running({ mod, italian, id, title, players, onQuit }: { mod: GameModule; italian?: boolean; id: string; title: string; players: PlayerInfo[]; onQuit: () => void }) {
   const { t } = useI18n();
-  const web = WEB_GAMES[id];
   const options = useMemo(() => undefined, []);
-  const m = useLocalMatch(id, players, options);
+  const engine: GameEngine = mod.engine;
+  const m = useLocalMatch(engine, players, options);
   const others = players.slice(1).map((p) => p.name).join(', ');
   return (
-    <div className="page">
-      <GameHeader title={title} subtitle={t(getEngine(id)?.coop ? 'common.with' : 'common.vs', { names: others })} italian={web.italian} rulesFor={id}
+    <div className="page page--game">
+      <GameHeader title={title} subtitle={t(engine.coop ? 'common.with' : 'common.vs', { names: others })} italian={italian} rulesFor={id}
         extra={<button type="button" className="btn" onClick={() => { sfx('back'); onQuit(); }}>{t('common.newGame')}</button>} />
-      <web.Table m={m} />
+      <mod.Table m={m} />
       {m.error && <p className="muted" role="alert">{m.error}</p>}
     </div>
   );

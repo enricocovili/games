@@ -15,10 +15,18 @@ export function createApp(webDist: string | null) {
     ? sirv(webDist!, {
         single: true, // SPA fallback to index.html
         etag: true,
+        // serve the .br / .gz files written at build time (see apps/web/vite.config.ts)
+        brotli: true,
         gzip: true,
         setHeaders(res, pathname) {
-          if (pathname.startsWith('/assets/') || pathname.startsWith('/fonts/') || pathname.startsWith('/cards/')) {
+          if (pathname.startsWith('/assets/') || pathname.startsWith('/fonts/')) {
+            // content-hashed bundles and versioned font files never change
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (pathname.startsWith('/cards/')) {
+            // stable names that `npm run cards` may regenerate: long cache, revalidated by ETag after a month
+            res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+          } else if (pathname === '/favicon.svg') {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
           } else {
             res.setHeader('Cache-Control', 'no-cache');
           }

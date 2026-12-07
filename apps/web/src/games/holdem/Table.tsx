@@ -296,7 +296,7 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
         <span className="muted" style={{ fontSize: 22 }}>{t('holdem.blinds', { h: v.handNo, sb: v.sb, bb: v.bb, k: v.levelLeft })}</span>
       </div>
       {legal && (
-        <div role="group" aria-label={t('common.yourTurn')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 14 }}>
+        <div role="group" className="game-actions" aria-label={t('common.yourTurn')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
           <button type="button" className="btn" style={{ ['--c' as string]: 'var(--red)' }} disabled={legal.canCheck} onClick={() => doAct({ t: 'fold' })}>
             {t('holdem.btn.fold')}
           </button>

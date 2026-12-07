@@ -1,7 +1,7 @@
 import { getPref } from './prefs';
 
 /** Chiptune effects, ported as-is from the design mockup. */
-export type Sfx = 'move' | 'select' | 'back' | 'type' | 'coin' | 'shuffle' | 'deal' | 'win' | 'lose' | 'play' | 'chip' | 'dice';
+export type Sfx = 'move' | 'select' | 'back' | 'type' | 'coin' | 'shuffle' | 'deal' | 'win' | 'lose' | 'play' | 'chip' | 'dice' | 'hop';
 
 let ac: AudioContext | null = null;
 
@@ -44,6 +44,7 @@ export function sfx(name: Sfx, times?: number[]) {
       case 'deal': (times ?? [0]).forEach((ms) => { noise(0.03, ms / 1000, 0.07); tone(1400, 0.02, ms / 1000, 'triangle', 0.02); }); break;
       case 'play': noise(0.04, 0, 0.08); tone(880, 0.03, 0, 'triangle', 0.03); break;
       case 'dice': for (let i = 0; i < 6; i++) { noise(0.035, i * 0.06 + (i % 2) * 0.015, 0.1); tone(300 + ((i * 97) % 400), 0.025, i * 0.06, 'square', 0.03); } break;
+      case 'hop': (times ?? [0]).forEach((ms) => { tone(330, 0.05, ms / 1000, 'square', 0.04); tone(660, 0.07, ms / 1000 + 0.05, 'square', 0.04); }); break;
       case 'chip': tone(2093, 0.03, 0, 'square', 0.03); tone(1568, 0.04, 0.04, 'square', 0.03); break;
       case 'win': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.13, i * 0.11)); break;
       case 'lose': [392, 370, 349, 330, 311].forEach((f, i) => tone(f, 0.24, i * 0.22, 'triangle', 0.09)); break;

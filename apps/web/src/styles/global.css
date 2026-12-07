@@ -32,8 +32,14 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
-body { font-family: var(--term); font-size: 24px; line-height: 1.2; min-height: 100vh; -webkit-font-smoothing: none; }
-#root { position: relative; min-height: 100vh; overflow-x: hidden; }
+/* No tap-zoom delay or grey tap flash on touch screens; no font inflation in landscape on iOS. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+*, *::before, *::after { touch-action: manipulation; }
+/* Like a normal website: content scrolls where it has to, but no scrollbar tracks anywhere. */
+html, body, * { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { font-family: var(--term); font-size: 24px; line-height: 1.2; min-height: 100vh; min-height: 100dvh; -webkit-font-smoothing: none; }
+#root { position: relative; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overflow-x: clip; }
 a { color: var(--cyan); }
 a:hover { color: #fff; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
@@ -43,7 +49,11 @@ h1, h2, h3 { font-family: var(--pix); font-weight: 400; margin: 0; }
 .scanlines { position: fixed; inset: 0; pointer-events: none; z-index: 1000;
   background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px); }
 
-.page { max-width: 1196px; margin: 0 auto; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 20px; }
+.page { max-width: 1196px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
+  padding: 24px max(24px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+/* Game screens fit the viewport: Felt scales the table to the height the header, status and controls leave. */
+.page--game { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.game-body { position: relative; display: flex; flex-direction: column; gap: 20px; }
 
 .pix { font-family: var(--pix); line-height: 1.3; }
 .muted { color: var(--grey); }
@@ -57,7 +67,7 @@ h1, h2, h3 { font-family: var(--pix); font-weight: 400; margin: 0; }
 /* Buttons */
 .btn { font-family: var(--pix); font-size: 11px; line-height: 1; min-height: 44px; padding: 0 14px; cursor: pointer;
   background: #000; color: var(--c, var(--fg)); border: 2px solid var(--c, var(--fg)); display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
-.btn:hover:not(:disabled) { filter: brightness(1.3); }
+@media (hover: hover) { .btn:hover:not(:disabled) { filter: brightness(1.3); } }
 .btn:active:not(:disabled) { transform: translate(2px, 2px); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn--fill { background: var(--c, var(--yellow)); color: #000; border: 0; box-shadow: 3px 3px 0 var(--magenta); }
@@ -74,9 +84,28 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .ghead h1 { font-size: 18px; line-height: 1.3; color: var(--yellow); }
 .ghead__right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ghead__opts { display: contents; }
+.ghead__more { display: none; }
+/* Phones (either orientation) in a game: one slim row; settings fold into the ☰ dropdown. */
+@media (max-width: 720px), (max-height: 520px) {
+  .page--game .ghead { position: relative; flex-wrap: nowrap; gap: 8px; min-height: 36px; }
+  .page--game .ghead h1 { flex: 0 1 auto; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page--game .ghead > .link-pix { flex: none; white-space: nowrap; }
+  .page--game .ghead__sub { display: none; }
+  .page--game .ghead__right { flex-wrap: nowrap; gap: 6px; }
+  .page--game .ghead__right > .btn, .page--game .ghead__right > .tag { min-height: 36px; font-size: 9px; padding: 0 8px; }
+  .page--game .ghead__right > .tag { display: inline-flex; align-items: center; font-size: 18px; }
+  .page--game .ghead__more { display: inline-flex; justify-content: center; min-width: 40px; font-size: 14px; }
+  .page--game .ghead__opts { display: none; }
+  .page--game .ghead--open .ghead__opts { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; position: absolute; right: 12px; top: calc(100% + 16px); z-index: 40;
+    background: #000; padding: 14px; box-shadow: var(--frame), 0 0 0 12px var(--magenta); }
+  .page--game .ghead--open .ghead__opts .popover { position: fixed; left: 50%; right: auto; top: 64px; transform: translateX(-50%); }
+}
 
-/* Table: wooden rim + oval felt */
-.table-wrap { overflow-x: auto; padding: 12px 0 16px; }
+/* Table: wooden rim + oval felt. Felt sizes the wrap to the scaled stage; the stage is laid out at full size. */
+.table-wrap { flex: none; display: flex; justify-content: center; overflow: hidden; overflow: clip; }
+.table-fit { flex: none; position: relative; }
+.table-stage { position: absolute; left: 0; top: 0; padding: 8px; transform-origin: 0 0; }
 .table-rim { margin: 0 auto; padding: 14px; border-radius: 220px; background: #4A2A14;
   box-shadow: inset 0 0 0 4px #6B3A1A, inset 0 0 0 7px #2A160A, 0 0 0 4px #000, 0 0 0 8px var(--accent, var(--green)); }
 .felt { position: relative; border-radius: 206px; background-color: var(--felt);
@@ -94,7 +123,7 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 .status::after { content: ' ▌'; color: var(--green); animation: a-blink 1s steps(1) infinite; }
 
 /* Popover (deck picker etc.) */
-.popover { position: absolute; right: 0; top: 56px; z-index: 30; width: 420px; max-width: calc(100vw - 40px); background: #000;
+.popover { position: absolute; right: 0; top: 56px; z-index: 30; width: 420px; max-width: calc(100vw - 40px); max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px); overflow-y: auto; background: #000;
   box-shadow: var(--frame), 0 0 0 12px var(--magenta); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .popover__title { margin: 4px 8px 8px; font-family: var(--pix); font-size: 10px; line-height: 1.5; color: var(--magenta); }
 .opt { font-family: var(--term); font-size: 24px; line-height: 1.1; text-align: left; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; cursor: pointer; background: #000; color: var(--fg); }
@@ -105,14 +134,28 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 .card { position: absolute; border-radius: 4px; background: #F2EBD9; box-shadow: 0 0 0 2px #000, 3px 3px 0 rgba(0,0,0,0.55); overflow: hidden; }
 .card img { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .card--btn { cursor: pointer; padding: 0; border: 0; transition: transform 90ms steps(3, end); }
-.card--btn:hover:not(:disabled), .card--btn:focus-visible { transform: translateY(-14px); }
+.card--btn:focus-visible { transform: translateY(-14px); }
+@media (hover: hover) { .card--btn:hover:not(:disabled) { transform: translateY(-14px); } }
 .card--btn:disabled { cursor: default; }
-.card--dim { filter: brightness(0.55); }
+/* Same look as filter: brightness(0.55), without a filter pass on every repaint. */
+.card--dim::after, .rb-dim::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,0.45); pointer-events: none; }
+.rb-dim::after { background: rgba(0,0,0,0.5); }
 .card--pick { box-shadow: 0 0 0 2px #000, 0 0 0 5px var(--yellow), 3px 3px 0 rgba(0,0,0,0.55); }
 
 @keyframes rb-tumble { 0% { translate: -2px -3px; } 50% { translate: 2px 2px; } 100% { translate: -1px 3px; } }
 .rb-tile--btn { transition: transform 90ms steps(3, end); }
-.rb-tile--btn:hover, .rb-tile--btn:focus-visible { transform: translateY(-6px); }
+.rb-tile--btn:focus-visible { transform: translateY(-6px); }
+@media (hover: hover) { .rb-tile--btn:hover { transform: translateY(-6px); } }
+/* Hopping Pigs: rounded-rectangle racecourse instead of the oval, card lift, bobbing pick targets */
+.pg-root .table-rim { border-radius: 52px; }
+.pg-root .felt { border-radius: 40px; }
+.pg-root .felt::before { inset: 10px; border-radius: 32px; }
+.pg-root--tall .rotate-hint { display: none !important; } /* the tall stage is made for portrait */
+.pg-card { cursor: pointer; transition: transform 90ms steps(3, end); }
+.pg-card--sel, .pg-card:focus-visible { transform: translateY(-10px); }
+@media (hover: hover) { .pg-card:hover { transform: translateY(-10px); } }
+@keyframes pg-bob { 50% { transform: translateY(-3px); } }
+.pg-bob { animation: pg-bob 420ms steps(2, end) infinite; outline: 2px solid var(--yellow); outline-offset: 2px; }
 @keyframes a-blink { 50% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--r, 0deg)); } to { opacity: 1; transform: translate(0, 0) rotate(var(--r, 0deg)); } }
 @keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -126,7 +169,22 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 /* Phones: use the full width, and suggest landscape where tables get small */
 .rotate-hint { display: none; }
 @media (max-width: 600px) {
-  .page { padding: 16px 10px 32px; }
+  .page { padding: 16px max(10px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .page--game { gap: 12px; padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .page--game .game-body { gap: 12px; }
+  .page--game .status { font-size: 22px; }
+  .page--game .statusbar .btn, .page--game .game-actions .btn { min-height: 38px; font-size: 10px; padding: 0 10px; }
+}
+/* Landscape phones: a compact header and status line leave the height to the table. */
+@media (max-height: 520px) {
+  .page--game { padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); gap: 8px; }
+  .page--game .game-body { gap: 8px; }
+  .page--game .statusbar .btn, .page--game .game-actions .btn { min-height: 34px; font-size: 10px; padding: 0 10px; }
+  .page--game .status { font-size: 22px; }
+}
+/* Phones: the 3.5% scanline overlay is invisible at 3x density but costs a full-screen blended layer on every frame. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .scanlines { display: none; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
   .rotate-hint { display: flex; align-items: center; gap: 10px; color: var(--cyan); font-size: 22px; }

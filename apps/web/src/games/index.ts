@@ -1,39 +1,77 @@
-import { ComponentType } from 'react';
+import { ComponentType, useEffect, useState } from 'react';
+import type { GameEngine } from '@tavolo/engine';
 import { MatchCtl } from './match';
-import { Scala40Table } from './scala40/Table';
-import { scala40RulesText } from './scala40/rules';
-import { PinnacolaTable } from './pinnacola/Table';
-import { pinnacolaRulesText } from './pinnacola/rules';
-import { HoldemTable } from './holdem/Table';
-import { holdemRulesText } from './holdem/rules';
-import { BriscolaTable } from './briscola/Table';
-import { briscolaRulesText } from './briscola/rules';
-import { LighthouseTable } from './lighthouse/Table';
-import { lighthouseRulesText } from './lighthouse/rules';
-import { SignalsTable } from './signals/Table';
-import { signalsRulesText } from './signals/rules';
-import { ScopaTable } from './scopa/Table';
-import { scopaRulesText } from './scopa/rules';
-import { RabbitsTable } from './rabbits/Table';
-import { rabbitsRulesText } from './rabbits/rules';
 
 export interface RulesText { en: string[]; it: string[] }
 
-export interface WebGame {
+/** What a game's chunk exports (each games/<id>/index.ts). */
+export interface GameModule {
   Table: ComponentType<{ m: MatchCtl }>;
-  italian?: boolean;
   rules: RulesText;
+  engine: GameEngine;
+}
+
+export interface WebGame {
+  /** Table, rules and engine are code-split: the menu never downloads a game you don't open. */
+  load: () => Promise<GameModule>;
+  italian?: boolean;
   /** Default player count for solo play. */
   defaultCount: number;
 }
 
+// To add a game: create games/<id>/index.ts exporting { Table, rules, engine } and add a line here.
+
 export const WEB_GAMES: Record<string, WebGame> = {
-  scala40: { Table: Scala40Table as ComponentType<{ m: MatchCtl }>, rules: scala40RulesText, defaultCount: 3 },
-  pinnacola: { Table: PinnacolaTable as ComponentType<{ m: MatchCtl }>, rules: pinnacolaRulesText, defaultCount: 2 },
-  holdem: { Table: HoldemTable as ComponentType<{ m: MatchCtl }>, rules: holdemRulesText, defaultCount: 4 },
-  briscola: { Table: BriscolaTable as ComponentType<{ m: MatchCtl }>, italian: true, rules: briscolaRulesText, defaultCount: 2 },
-  scopa: { Table: ScopaTable as ComponentType<{ m: MatchCtl }>, italian: true, rules: scopaRulesText, defaultCount: 2 },
-  lighthouse: { Table: LighthouseTable as ComponentType<{ m: MatchCtl }>, rules: lighthouseRulesText, defaultCount: 2 },
-  signals: { Table: SignalsTable as ComponentType<{ m: MatchCtl }>, rules: signalsRulesText, defaultCount: 3 },
-  rabbits: { Table: RabbitsTable as ComponentType<{ m: MatchCtl }>, rules: rabbitsRulesText, defaultCount: 3 },
+  scala40: { load: () => import('./scala40'), defaultCount: 3 },
+  pinnacola: { load: () => import('./pinnacola'), defaultCount: 2 },
+  holdem: { load: () => import('./holdem'), defaultCount: 4 },
+  briscola: { load: () => import('./briscola'), italian: true, defaultCount: 2 },
+  scopa: { load: () => import('./scopa'), italian: true, defaultCount: 2 },
+  lighthouse: { load: () => import('./lighthouse'), defaultCount: 2 },
+  signals: { load: () => import('./signals'), defaultCount: 3 },
+  rabbits: { load: () => import('./rabbits'), defaultCount: 3 },
+  pigs: { load: () => import('./pigs'), defaultCount: 3 },
 };
+
+const loaded = new Map<string, GameModule>();
+const loading = new Map<string, Promise<GameModule>>();
+
+/** Start (or reuse) the download of a game's chunk. */
+export function loadGame(id: string): Promise<GameModule> | null {
+  const g = WEB_GAMES[id];
+  if (!g) return null;
+  let p = loading.get(id);
+  if (!p) {
+    p = g.load().then((m) => { loaded.set(id, m); return m; });
+    p.catch(() => loading.delete(id));
+    loading.set(id, p);
+  }
+  return p;
+}
+
+/** Warm the cache for a game the player is likely to open (menu selection). */
+export function prefetchGame(id: string) {
+  loadGame(id)?.catch(() => { /* retried on open */ });
+}
+
+/**
+ * The game's module once its chunk is in, null while loading.
+ * A failed load (typically a stale tab after a deploy replaced the hashed chunks) reloads the page once.
+ */
+export function useGameModule(id: string | undefined): GameModule | null {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!id || loaded.has(id)) return;
+    let live = true;
+    loadGame(id)?.then(
+      () => { if (live) bump((x) => x + 1); },
+      () => {
+        if (!live) return;
+        const k = 'tavolo.chunkReload';
+        if (sessionStorage.getItem(k) !== id) { sessionStorage.setItem(k, id); location.reload(); }
+      },
+    );
+    return () => { live = false; };
+  }, [id]);
+  return (id && loaded.get(id)) || null;
+}

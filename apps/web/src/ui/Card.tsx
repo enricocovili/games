@@ -53,7 +53,7 @@ export function Card(p: CardProps) {
 
 function Face({ code, deck, family, w, broken, onError }: { code: string; deck: DeckInfo | null; family: 'italian' | 'french'; w: number; broken: boolean; onError: () => void }) {
   const src = imageFor(deck, code);
-  if (src && !broken) return <img src={src} alt="" draggable={false} onError={onError} />;
+  if (src && !broken) return <img src={src} alt="" width={deck?.width} height={deck?.height} decoding="async" draggable={false} onError={onError} />;
   const f = fallbackLabel(code, family);
   const s = w / 64;
   return (
@@ -66,7 +66,7 @@ function Face({ code, deck, family, w, broken, onError }: { code: string; deck: 
 
 export function Back({ deck, family }: { deck: DeckInfo | null; family: 'italian' | 'french' }) {
   const [broken, setBroken] = useState(false);
-  if (deck?.hasBack && !broken) return <img src={`/cards/${deck.id}/back.webp`} alt="" draggable={false} onError={() => setBroken(true)} />;
+  if (deck?.hasBack && !broken) return <img src={`/cards/${deck.id}/back.webp`} alt="" width={deck.width} height={deck.height} decoding="async" draggable={false} onError={() => setBroken(true)} />;
   const st = DECK_STYLE[deck?.id ?? (family === 'italian' ? 'napoletane' : 'french')] ?? DECK_STYLE.napoletane;
   return <div style={{ position: 'absolute', inset: 0, ...cssText(checker(st.back[0], st.back[1])) }} />;
 }

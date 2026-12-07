@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n, translate, currentLang } from '../i18n';
 import { usePref, K } from '../lib/prefs';
 import { sfx } from '../lib/sfx';
@@ -33,17 +33,34 @@ export function LangToggle() {
 
 export function GameHeader({ title, subtitle, italian, rulesFor, extra }: { title: string; subtitle?: ReactNode; italian?: boolean; rulesFor?: string; extra?: ReactNode }) {
   const { t } = useI18n();
+  // On phones the settings (deck, sound, language, rules) fold into one button so the header stays a single slim row.
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent) { if (e.key === 'Escape') setOpen(false); return; }
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
   return (
-    <header className="ghead">
+    <header ref={ref} className={`ghead ${open ? 'ghead--open' : ''}`}>
       <Link to="/" className="link-pix" onClick={() => sfx('back')}>{t('common.menu')}</Link>
       <h1>{title}</h1>
-      {subtitle && <span className="muted">{subtitle}</span>}
+      {subtitle && <span className="muted ghead__sub">{subtitle}</span>}
       <div className="ghead__right">
         {extra}
-        {italian && <DeckPicker />}
-        <SoundToggle />
-        <LangToggle />
-        {rulesFor && <Link to={`/rules/${rulesFor}`} target="_blank">{t('common.rules')}</Link>}
+        <button type="button" className="btn ghead__more" aria-expanded={open} aria-controls="ghead-opts" aria-label={t('common.settings')}
+          onClick={() => { setOpen(!open); sfx('move'); }}>☰</button>
+        <div id="ghead-opts" className="ghead__opts">
+          {italian && <DeckPicker />}
+          <SoundToggle />
+          <LangToggle />
+          {rulesFor && <Link to={`/rules/${rulesFor}`} target="_blank">{t('common.rules')}</Link>}
+        </div>
       </div>
     </header>
   );
@@ -85,25 +102,50 @@ export function ResultOverlay({ outcome, detail, onAgain, againLabel }: { outcom
   );
 }
 
-/** Oval table; scales down (never up) to fit narrow screens. */
+/** Below this the table would be unusable: let the page scroll instead. */
+const MIN_TABLE_H = 150;
+
+/**
+ * Oval table, scaled down (never up) so the whole game page (header, table, status and controls) fits the
+ * viewport: no page scrolling and no scrollbars. The scale only shrinks while the viewport keeps its size,
+ * so controls that come and go below the table (e.g. betting buttons on your turn) never make it jump.
+ */
 export function Felt({ w, h, children, label, accent }: { w: number; h: number; children: ReactNode; label?: string; accent?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const outerW = w + 28 + 16;
-  useEffect(() => {
+  const outerW = w + 28 + 16, outerH = h + 28 + 16;
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / outerW)));
+    const page = el.closest<HTMLElement>('.page--game');
+    let viewport = '', best = 1;
+    const fit = () => {
+      const cw = el.clientWidth;
+      if (!cw) return;
+      const vh = window.innerHeight, vp = `${window.innerWidth}x${vh}`;
+      if (vp !== viewport) { viewport = vp; best = 1; }
+      let s = Math.min(1, cw / outerW);
+      // everything on the page except the table, i.e. what the table must leave room for
+      if (page) s = Math.min(s, Math.max(MIN_TABLE_H, vh - (page.offsetHeight - el.offsetHeight)) / outerH);
+      best = Math.min(best, Math.floor(s * 1000) / 1000);
+      setScale(best);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [outerW]);
+    if (page) ro.observe(page);
+    window.addEventListener('resize', fit);
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, [outerW, outerH]);
   return (
     <>
     {scale < 0.55 && <p className="rotate-hint" style={{ margin: 0 }}><span aria-hidden="true" className="pix" style={{ fontSize: 14 }}>⟳</span>{translate(currentLang(), 'common.rotate')}</p>}
-    <div ref={ref} className="table-wrap" style={{ height: (h + 28 + 16) * scale + 28 }}>
-      <div style={{ width: outerW, transform: `scale(${scale})`, transformOrigin: 'top left', marginLeft: scale < 1 ? 0 : 'auto', marginRight: 'auto', padding: 8 }}>
-        <div className="table-rim" style={{ width: w + 28, height: h + 28, ...(accent ? { ['--accent' as string]: accent } : {}) }}>
-          <div className="felt" role="group" aria-label={label} style={{ width: w, height: h }}>{children}</div>
+    <div ref={ref} className="table-wrap" style={{ height: Math.floor(outerH * scale) }}>
+      <div className="table-fit" style={{ width: Math.floor(outerW * scale), height: Math.floor(outerH * scale) }}>
+        <div className="table-stage" style={{ width: outerW, height: outerH, transform: scale < 1 ? `scale(${scale})` : undefined }}>
+          <div className="table-rim" style={{ width: w + 28, height: h + 28, ...(accent ? { ['--accent' as string]: accent } : {}) }}>
+            <div className="felt" role="group" aria-label={label} style={{ width: w, height: h }}>{children}</div>
+          </div>
         </div>
       </div>
     </div>

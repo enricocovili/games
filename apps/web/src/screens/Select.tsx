@@ -2,6 +2,7 @@ import { CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { CATEGORIES, GAMES, CatalogueGame, gameName, isReady, pixelThumb } from '../catalogue';
 import { Link, navigate } from '../lib/router';
+import { prefetchGame } from '../games';
 import { sfx } from '../lib/sfx';
 import { LangToggle, SoundToggle } from '../ui/Chrome';
 
@@ -56,8 +57,14 @@ export function Select() {
     }
   });
 
-  const thumb = useMemo(() => (cur ? pixelThumb(cur) : []), [cur]);
+  const thumb = cur ? pixelThumb(cur) : [];
   const ready = cur ? isReady(cur.id) : false;
+  // Fetch the highlighted game's chunk while the player looks at it, so START opens instantly.
+  useEffect(() => {
+    if (!cur || !ready) return;
+    const id = setTimeout(() => prefetchGame(cur.id), 400);
+    return () => clearTimeout(id);
+  }, [cur, ready]);
 
   return (
     <div style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 24px 40px', display: 'flex', flexDirection: 'column', gap: 24 }}>

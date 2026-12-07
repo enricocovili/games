@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { usePref, K, getPref } from '../lib/prefs';
 import { core } from './core';
 
@@ -26,7 +27,8 @@ export function translate(lang: Lang, key: string, vars?: Record<string, string 
 export function useI18n() {
   const [stored, setLang] = usePref(K.lang, '');
   const lang: Lang = stored === 'it' || stored === 'en' ? stored : defaultLang();
-  const t = (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars);
+  // Stable per language, so components can memoize on `t`.
+  const t = useCallback((key: string, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
   return { lang, setLang: (l: Lang) => setLang(l), t };
 }
 
