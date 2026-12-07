@@ -44,15 +44,21 @@ Originals are cached in `scripts/cards/.src/` (git-ignored); output goes to `app
 `apps/web/src/cards/decks.json` (sources, authors and licences, shown on `/credits`).
 Card codes: Italian `d7` = 7 di denari (suits d c s b, ranks 1–10 with 8 Fante, 9 Cavallo, 10 Re); French `Qh`, `Ts`, jokers `Xr`/`Xb`.
 
-## Deploy (own server, Docker)
+## Deploy (production: debian-server)
+
+Production follows `~/server-architecture.md` / `/opt/stacks/README.md`:
+
+- Stack: `/opt/stacks/games-website/compose.yaml` (project `games-website`), built from this repo, no published
+  ports, on the external `webnet` network. Caddy (`/opt/stacks/caddy/conf/Caddyfile`) proxies
+  `games.enricocovili.com` → `http://games-website:8080`, WebSocket `/ws` included.
+- DNS: Porkbun CNAME `games` → `ip.enricocovili.com` (kept on the public IP by ddns-updater).
+- No persistent state: rooms live in memory, so a restart ends games in progress.
+
+Update after changes:
 
 ```sh
-docker compose up -d --build      # listens on 127.0.0.1:8080, health at /healthz
+cd /opt/stacks/games-website && docker compose up -d --build
 ```
 
-1. DNS: add an `A`/`AAAA` record `games.enricocovili.com` → your server's IP.
-2. Reverse proxy: use `deploy/Caddyfile.example` (automatic TLS) or `deploy/nginx.conf.example` (+ certbot).
-   WebSocket upgrade on `/ws` must be passed through (both examples do).
-3. Update: `git pull && docker compose up -d --build`.
-
-Rooms live in memory: a restart ends games in progress (players can simply create a new room).
+This repo's `docker-compose.yml` is for local testing only (publishes `127.0.0.1:8080`).
+`deploy/` holds generic Caddy/nginx/Traefik examples for other servers.
