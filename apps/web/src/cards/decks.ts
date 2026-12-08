@@ -8,6 +8,8 @@ export interface DeckInfo {
   family: 'italian' | 'french';
   width: number;
   height: number;
+  /** Image widths available for every card (`width` is `<code>.webp`, the others `<code>-<w>.webp`). */
+  widths?: number[];
   hasBack: boolean;
   source: DeckSource[];
 }
@@ -48,6 +50,13 @@ export function imageFor(deck: DeckInfo | null, code: string): string | null {
   if (!deck) return null;
   const f = face(code);
   return `/cards/${deck.id}/${f}.webp`;
+}
+
+/** srcset for a card face ('back' for the back): every width the deck was built at. */
+export function srcSetFor(deck: DeckInfo | null, code: string): string | undefined {
+  if (!deck?.widths || deck.widths.length < 2) return undefined;
+  const f = code === 'back' ? 'back' : face(code);
+  return deck.widths.map((w) => `/cards/${deck.id}/${f}${w === deck.width ? '' : `-${w}`}.webp ${w}w`).join(', ');
 }
 
 /** Text fallback when no scan exists for a card. */

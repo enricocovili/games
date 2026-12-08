@@ -1,5 +1,6 @@
 import { CSSProperties, useState } from 'react';
-import { DeckInfo, DECK_STYLE, cardName, checker, fallbackLabel, imageFor } from '../cards/decks';
+import { DeckInfo, DECK_STYLE, cardName, checker, fallbackLabel, imageFor, srcSetFor } from '../cards/decks';
+import { useTableScale } from './tableScale';
 import { currentLang } from '../i18n';
 
 export interface CardProps {
@@ -30,6 +31,7 @@ export function aspect(deck: DeckInfo | null, family: 'italian' | 'french') {
 export function Card(p: CardProps) {
   const h = Math.round(p.w * aspect(p.deck, p.family));
   const [broken, setBroken] = useState(false);
+  const tableScale = useTableScale();
   const style: CSSProperties = {
     width: p.w, height: h,
     ...(p.x !== undefined ? { left: p.x, top: p.y } : { position: 'relative' }),
@@ -40,7 +42,9 @@ export function Card(p: CardProps) {
   };
   const cls = ['card', p.onClick && 'card--btn', p.selected && 'card--pick', p.dim && 'card--dim', p.from && 'anim-in', p.className].filter(Boolean).join(' ');
   const label = p.label ?? (p.code ? cardName(p.code, p.family, currentLang()) : undefined);
-  const body = p.code ? <Face code={p.code} deck={p.deck} family={p.family} w={p.w} broken={broken} onError={() => setBroken(true)} /> : <Back deck={p.deck} family={p.family} />;
+  // the size the card really has on screen (CSS px; the browser multiplies by devicePixelRatio for srcset)
+  const sizes = `${Math.ceil(p.w * tableScale)}px`;
+  const body = p.code ? <Face code={p.code} deck={p.deck} family={p.family} w={p.w} sizes={sizes} broken={broken} onError={() => setBroken(true)} /> : <Back deck={p.deck} family={p.family} sizes={sizes} />;
   if (p.onClick) {
     return (
       <button type="button" className={cls} style={style} onClick={p.onClick} disabled={p.disabled} aria-label={label} aria-pressed={p.selected}>
@@ -51,9 +55,10 @@ export function Card(p: CardProps) {
   return <div className={cls} style={style} role={label ? 'img' : undefined} aria-label={label}>{body}</div>;
 }
 
-function Face({ code, deck, family, w, broken, onError }: { code: string; deck: DeckInfo | null; family: 'italian' | 'french'; w: number; broken: boolean; onError: () => void }) {
+function Face({ code, deck, family, w, sizes, broken, onError }: { code: string; deck: DeckInfo | null; family: 'italian' | 'french'; w: number; sizes?: string; broken: boolean; onError: () => void }) {
   const src = imageFor(deck, code);
-  if (src && !broken) return <img src={src} alt="" width={deck?.width} height={deck?.height} decoding="async" draggable={false} onError={onError} />;
+  const srcSet = srcSetFor(deck, code);
+  if (src && !broken) return <img src={src} srcSet={srcSet} sizes={srcSet ? sizes : undefined} alt="" width={deck?.width} height={deck?.height} decoding="async" draggable={false} onError={onError} />;
   const f = fallbackLabel(code, family);
   const s = w / 64;
   return (
@@ -64,9 +69,12 @@ function Face({ code, deck, family, w, broken, onError }: { code: string; deck: 
   );
 }
 
-export function Back({ deck, family }: { deck: DeckInfo | null; family: 'italian' | 'french' }) {
+export function Back({ deck, family, sizes }: { deck: DeckInfo | null; family: 'italian' | 'french'; sizes?: string }) {
   const [broken, setBroken] = useState(false);
-  if (deck?.hasBack && !broken) return <img src={`/cards/${deck.id}/back.webp`} alt="" width={deck.width} height={deck.height} decoding="async" draggable={false} onError={() => setBroken(true)} />;
+  if (deck?.hasBack && !broken) {
+    const srcSet = srcSetFor(deck, 'back');
+    return <img src={`/cards/${deck.id}/back.webp`} srcSet={srcSet} sizes={srcSet ? sizes : undefined} alt="" width={deck.width} height={deck.height} decoding="async" draggable={false} onError={() => setBroken(true)} />;
+  }
   const st = DECK_STYLE[deck?.id ?? (family === 'italian' ? 'napoletane' : 'french')] ?? DECK_STYLE.napoletane;
   return <div style={{ position: 'absolute', inset: 0, ...cssText(checker(st.back[0], st.back[1])) }} />;
 }

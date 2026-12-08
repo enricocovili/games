@@ -4,6 +4,7 @@ import { usePref, K } from '../lib/prefs';
 import { sfx } from '../lib/sfx';
 import { Link } from '../lib/router';
 import { DeckPicker } from './DeckPicker';
+import { TableScale, ZOOM_OK } from './tableScale';
 
 export function SoundToggle() {
   const { t } = useI18n();
@@ -142,9 +143,11 @@ export function Felt({ w, h, children, label, accent }: { w: number; h: number; 
     {scale < 0.55 && <p className="rotate-hint" style={{ margin: 0 }}><span aria-hidden="true" className="pix" style={{ fontSize: 14 }}>⟳</span>{translate(currentLang(), 'common.rotate')}</p>}
     <div ref={ref} className="table-wrap" style={{ height: Math.floor(outerH * scale) }}>
       <div className="table-fit" style={{ width: Math.floor(outerW * scale), height: Math.floor(outerH * scale) }}>
-        <div className="table-stage" style={{ width: outerW, height: outerH, transform: scale < 1 ? `scale(${scale})` : undefined }}>
+        <div className="table-stage" style={{ width: outerW, height: outerH, ...(scale < 1 ? (ZOOM_OK ? { zoom: scale } : { transform: `scale(${scale})` }) : {}) }}>
           <div className="table-rim" style={{ width: w + 28, height: h + 28, ...(accent ? { ['--accent' as string]: accent } : {}) }}>
-            <div className="felt" role="group" aria-label={label} style={{ width: w, height: h }}>{children}</div>
+            <div className="felt" role="group" aria-label={label} style={{ width: w, height: h }}>
+              <TableScale.Provider value={scale}>{children}</TableScale.Provider>
+            </div>
           </div>
         </div>
       </div>

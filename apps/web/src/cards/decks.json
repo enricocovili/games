@@ -5,6 +5,11 @@
     "family": "italian",
     "width": 300,
     "height": 496,
+    "widths": [
+      150,
+      300,
+      600
+    ],
     "hasBack": true,
     "source": [
       {
@@ -29,6 +34,10 @@
     "family": "italian",
     "width": 300,
     "height": 534,
+    "widths": [
+      150,
+      300
+    ],
     "hasBack": false,
     "source": [
       {
@@ -46,6 +55,10 @@
     "family": "italian",
     "width": 300,
     "height": 545,
+    "widths": [
+      150,
+      300
+    ],
     "hasBack": false,
     "source": [
       {
@@ -63,6 +76,10 @@
     "family": "italian",
     "width": 300,
     "height": 649,
+    "widths": [
+      150,
+      300
+    ],
     "hasBack": false,
     "source": [
       {
@@ -80,6 +97,11 @@
     "family": "french",
     "width": 300,
     "height": 450,
+    "widths": [
+      150,
+      300,
+      600
+    ],
     "hasBack": true,
     "source": [
       {

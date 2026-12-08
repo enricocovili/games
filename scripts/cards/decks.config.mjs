@@ -25,8 +25,13 @@
 const ITALIAN_SUITS = { d: 'denari', c: 'coppe', s: 'spade', b: 'bastoni' };
 const ranks10 = (suit) => Array.from({ length: 10 }, (_, i) => `${suit}${i + 1}`);
 
+// Layout width (the deck's nominal size in decks.json) and the widths actually written: `<code>.webp` is the
+// 300px image, other widths go to `<code>-<w>.webp` and are served with srcset, so a small card on a 1x
+// screen and a big one on a 3x phone both get an image close to their real pixel size (no browser blur).
+// A width is only written when the source has at least that much detail (never upscaled past it).
 export const OUTPUT_WIDTH = 300;
-export const WEBP_QUALITY = 82;
+export const OUTPUT_WIDTHS = [150, 300, 600];
+export const WEBP_QUALITY = 90;
 
 // Napoletane per-card files on Commons: 01-10 denari, 11-20 coppe, 21-30 spade, 31-40 bastoni.
 const NAP_NAMES = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove', 'Dieci'];
@@ -121,7 +126,7 @@ export const decks = {
     // the card faces in the file above come from Dmitry Fomin's CC0 deck
     alsoCredit: ['English pattern playing cards deck.svg'],
     cell: { w: 360, h: 540 }, // SVG user units; sheet is 13 x 5 cells
-    density: 144, // 2x supersampling (SVG is 72 dpi nominal)
+    density: 216, // 3x supersampling (SVG is 72 dpi nominal): 1080px cells, enough for the 600px variant
     order: [
       ['Ac', '2c', '3c', '4c', '5c', '6c', '7c', '8c', '9c', 'Tc', 'Jc', 'Qc', 'Kc'],
       ['Ad', '2d', '3d', '4d', '5d', '6d', '7d', '8d', '9d', 'Td', 'Jd', 'Qd', 'Kd'],

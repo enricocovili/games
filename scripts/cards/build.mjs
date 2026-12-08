@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { decks, OUTPUT_WIDTH, WEBP_QUALITY } from './decks.config.mjs';
+import { decks, OUTPUT_WIDTH, OUTPUT_WIDTHS, WEBP_QUALITY } from './decks.config.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -120,17 +120,33 @@ function roundedMask(w, h, r) {
   );
 }
 
-/** Resize an image (sharp instance or buffer) to the deck size and write webp. */
-async function writeCard(input, file, { w, h, radius = 0, fit = 'fill' }) {
-  let img = sharp(await (input instanceof sharp ? input.png().toBuffer() : input))
-    .resize(w, h, { fit, kernel: 'lanczos3' })
-    .ensureAlpha();
-  if (radius > 0) {
-    img = sharp(await img.png().toBuffer()).composite([{ input: roundedMask(w, h, radius), blend: 'dest-in' }]);
+/** Widths to write for a deck whose cards have `srcW` source pixels across (the base width always). */
+const widthsFor = (srcW) => OUTPUT_WIDTHS.filter((x) => x === OUTPUT_WIDTH || x <= srcW * 1.05);
+
+/**
+ * Resize an image (sharp instance or buffer) to the deck size and write webp: `file` at the layout width `w`
+ * and `<file>-<width>.webp` for every other width in `widths`. Returns the layout-width image (contact sheet).
+ */
+async function writeCard(input, file, { w, h, radius = 0, fit = 'fill', widths = [w] }) {
+  const src = await (input instanceof sharp ? input.png().toBuffer() : input);
+  const srcW = (await sharp(src).metadata()).width;
+  let base;
+  for (const ow of widths) {
+    const oh = Math.round((ow * h) / w);
+    const r = Math.round((radius * ow) / w);
+    let img = sharp(src).resize(ow, oh, { fit, kernel: 'lanczos3' });
+    // a strong downscale averages away fine lines (corner indices, outlines): a light unsharp mask restores
+    // them; an upscale gets a slightly stronger one so it doesn't look out of focus
+    const ratio = ow / srcW;
+    if (ratio < 0.6) img = img.sharpen({ sigma: 0.5 });
+    else if (ratio > 1.05) img = img.sharpen({ sigma: 0.8 });
+    img = img.ensureAlpha();
+    if (r > 0) img = sharp(await img.png().toBuffer()).composite([{ input: roundedMask(ow, oh, r), blend: 'dest-in' }]);
+    const buf = await img.webp({ quality: WEBP_QUALITY, alphaQuality: 90, effort: 6, smartSubsample: true }).toBuffer();
+    await fs.writeFile(ow === w ? file : file.replace(/\.webp$/, `-${ow}.webp`), buf);
+    if (ow === w) base = buf;
   }
-  const buf = await img.webp({ quality: WEBP_QUALITY, alphaQuality: 90, effort: 6 }).toBuffer();
-  await fs.writeFile(file, buf);
-  return buf;
+  return base;
 }
 
 async function contactSheet(deckId, cards, w, h) {
@@ -321,12 +337,13 @@ async function buildFiles(deckId, cfg, outDir) {
   const w = OUTPUT_WIDTH;
   const h = Math.round((w * first.height) / first.width);
   const radius = Math.round((cfg.cornerRadius ?? 0) * w);
+  const widths = widthsFor(first.width);
   const cards = [];
   for (const f of fetched) {
     const m = await sharp(f.path).metadata();
     if (Math.abs(m.width / m.height - first.width / first.height) > 0.01)
       console.warn(`  ${f.code}: aspect ${m.width}x${m.height} differs from ${first.width}x${first.height}`);
-    const buf = await writeCard(sharp(f.path).rotate(), path.join(outDir, `${f.code}.webp`), { w, h, radius });
+    const buf = await writeCard(sharp(f.path).rotate(), path.join(outDir, `${f.code}.webp`), { w, h, radius, widths });
     cards.push({ code: f.code, buf });
   }
   const metas = fetched.map((f) => f.meta);
@@ -339,12 +356,12 @@ async function buildFiles(deckId, cfg, outDir) {
   if (cfg.back) {
     const b = await fetchFile(cfg.back.title);
     // trim scanner background if any, then cover-fit to the card size
-    const buf = await writeCard(sharp(b.path).rotate(), path.join(outDir, 'back.webp'), { w, h, radius, fit: 'cover' });
+    const buf = await writeCard(sharp(b.path).rotate(), path.join(outDir, 'back.webp'), { w, h, radius, fit: 'cover', widths });
     cards.push({ code: 'back', buf });
     sources.push(credit(b.meta));
     hasBack = true;
   }
-  return { w, h, hasBack, sources, cards };
+  return { w, h, widths, hasBack, sources, cards };
 }
 
 async function buildFrames(deckId, cfg, outDir) {
@@ -366,6 +383,7 @@ async function buildFrames(deckId, cfg, outDir) {
   const w = OUTPUT_WIDTH;
   const h = Math.round((w * bhMed) / bwMed);
   const radius = Math.round((cfg.cornerRadius ?? 0) * w);
+  const widths = widthsFor(bwMed);
   const cards = [];
   for (const f of frames) {
     const { data, info } = f.rot; // de-rotated cell crop
@@ -418,10 +436,10 @@ async function buildFrames(deckId, cfg, outDir) {
         }
       }
     const img = sharp(out, { raw: { width: bw, height: bh, channels: 3 } });
-    const buf = await writeCard(img, path.join(outDir, `${f.code}.webp`), { w, h, radius });
+    const buf = await writeCard(img, path.join(outDir, `${f.code}.webp`), { w, h, radius, widths });
     cards.push({ code: f.code, buf });
   }
-  return { w, h, hasBack: false, sources: [credit(src.meta)], cards };
+  return { w, h, widths, hasBack: false, sources: [credit(src.meta)], cards };
 }
 
 async function buildSvgGrid(deckId, cfg, outDir) {
@@ -436,6 +454,7 @@ async function buildSvgGrid(deckId, cfg, outDir) {
   const ch = Math.round(cfg.cell.h * scale);
   const w = OUTPUT_WIDTH;
   const h = Math.round((w * cfg.cell.h) / cfg.cell.w);
+  const widths = widthsFor(cw);
   const cards = [];
   let hasBack = false;
   for (let r = 0; r < cfg.order.length; r++)
@@ -443,11 +462,11 @@ async function buildSvgGrid(deckId, cfg, outDir) {
       const code = cfg.order[r][c];
       if (!code) continue;
       const cell = raster.clone().extract({ left: c * cw, top: r * ch, width: cw, height: ch });
-      const buf = await writeCard(cell, path.join(outDir, `${code}.webp`), { w, h });
+      const buf = await writeCard(cell, path.join(outDir, `${code}.webp`), { w, h, widths });
       cards.push({ code, buf });
       if (code === 'back') hasBack = true;
     }
-  return { w, h, hasBack, sources: [credit(src.meta)], cards };
+  return { w, h, widths, hasBack, sources: [credit(src.meta)], cards };
 }
 
 // ---------------------------------------------------------------- main
@@ -476,13 +495,14 @@ async function main() {
     for (const t of cfg.alsoCredit ?? []) res.sources.push(credit(await fileMeta(t)));
     const faces = res.cards.filter((c) => c.code !== 'back');
     const sheet = await contactSheet(id, res.cards, res.w, res.h);
-    console.log(`  ${faces.length} cards${res.hasBack ? ' + back' : ''}, ${res.w}x${res.h} -> ${path.relative(ROOT, outDir)}; sheet ${path.relative(ROOT, sheet)}`);
+    console.log(`  ${faces.length} cards${res.hasBack ? ' + back' : ''}, ${res.w}x${res.h} (widths ${res.widths.join('/')}) -> ${path.relative(ROOT, outDir)}; sheet ${path.relative(ROOT, sheet)}`);
     const entry = {
       id,
       name: cfg.name,
       family: cfg.family,
       width: res.w,
       height: res.h,
+      widths: res.widths,
       hasBack: res.hasBack,
       source: res.sources,
     };

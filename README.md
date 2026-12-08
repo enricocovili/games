@@ -40,6 +40,8 @@ npm run cards                 # all decks
 node scripts/cards/build.mjs napoletane piacentine
 ```
 
+Each card is written at several widths (`<code>.webp` = 300px, plus `<code>-150.webp` / `<code>-600.webp` when the
+source has that much detail); `ui/Card.tsx` serves them with `srcset`, sized for the card's real on-screen size.
 Originals are cached in `scripts/cards/.src/` (git-ignored); output goes to `apps/web/public/cards/<deck>/` and
 `apps/web/src/cards/decks.json` (sources, authors and licences, shown on `/credits`).
 Card codes: Italian `d7` = 7 di denari (suits d c s b, ranks 1–10 with 8 Fante, 9 Cavallo, 10 Re); French `Qh`, `Ts`, jokers `Xr`/`Xb`.
