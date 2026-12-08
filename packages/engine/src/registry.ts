@@ -9,6 +9,12 @@ import { scopa } from './games/scopa';
 import { rabbits } from './games/rabbits';
 import { pigs } from './games/pigs';
 import { colormatch } from './games/colormatch';
+import { ramino } from './games/rummy/ramino';
+import { crazy8 } from './games/crazy8';
+import { setteemezzo } from './games/setteemezzo';
+import { tressette } from './games/tressette';
+import { omaha } from './games/omaha';
+import { burraco } from './games/burraco';
 
 export const registry = {
   scala40,
@@ -21,6 +27,12 @@ export const registry = {
   rabbits,
   pigs,
   colormatch,
+  rummy: ramino,
+  crazy8,
+  setteemezzo,
+  tressette,
+  omaha,
+  burraco,
 } satisfies Record<string, GameEngine>;
 
 export type GameId = keyof typeof registry;

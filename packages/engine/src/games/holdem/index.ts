@@ -87,6 +87,25 @@ export interface Legal {
   maxTo: number;
 }
 
+/** Betting structure: no-limit (raise up to your stack) or pot-limit (raise up to the pot after your call). */
+export type BetLimit = 'nl' | 'pl';
+
+/**
+ * What makes a community-card poker game: Hold'em and Omaha share blinds, betting rounds, side pots,
+ * showdown and elimination, and differ only in these.
+ */
+export interface PokerVariant {
+  id: string;
+  /** Hole cards dealt to each player. */
+  holeCards: number;
+  limit: BetLimit;
+  /** Score of a player's best hand (higher is better, category = score >> 20). */
+  score(hole: string[], board: string[]): number;
+  /** The five cards forming that hand (for highlighting). */
+  best(hole: string[], board: string[]): string[];
+  bot(v: HoldemView, seat: Seat, rand: () => number): HoldemAction;
+}
+
 export interface HoldemView {
   n: number;
   me: Seat;
@@ -281,19 +300,26 @@ function post(s: HoldemState, seat: Seat, amount: number) {
   return pay;
 }
 
-export function legalFor(s: HoldemState, seat: Seat): Legal | null {
+/** Raise-to cap under pot-limit: the current bet plus the whole pot after calling it. */
+export function potLimitMax(s: HoldemState, seat: Seat): number {
+  const pot = s.contrib.reduce((a, b) => a + b, 0);
+  return s.curBet + pot + (s.curBet - s.bet[seat]);
+}
+
+export function legalFor(s: HoldemState, seat: Seat, limit: BetLimit = 'nl'): Legal | null {
   if (s.phase !== 'bet' || s.turn !== seat) return null;
   const toCall = Math.max(0, Math.min(s.curBet - s.bet[seat], s.stacks[seat]));
   const canCheck = s.bet[seat] >= s.curBet;
   const othersAble = able(s).some((i) => i !== seat);
-  const maxTo = s.bet[seat] + s.stacks[seat];
+  const allInTo = s.bet[seat] + s.stacks[seat];
+  const maxTo = limit === 'pl' ? Math.min(allInTo, Math.max(potLimitMax(s, seat), s.curBet + s.minRaise)) : allInTo;
   const reopened = !s.acted[seat] || s.curBet - s.faced[seat] >= s.minRaise;
   const canRaise = othersAble && reopened && maxTo > s.curBet;
   const minTo = Math.min(s.curBet + s.minRaise, maxTo);
   return { toCall, canCheck, canRaise, minTo: canRaise ? minTo : 0, maxTo: canRaise ? maxTo : 0 };
 }
 
-function startHand(s: HoldemState, first: boolean) {
+function startHand(s: HoldemState, first: boolean, V: PokerVariant) {
   s.handNo++;
   const { sb, bb } = blindsFor(s.handNo);
   s.sb = sb; s.bb = bb;
@@ -323,7 +349,7 @@ function startHand(s: HoldemState, first: boolean) {
   const [deck, rng] = shuffle(frenchDeck(1, 0), s.rng);
   s.rng = rng;
   s.holes = Array.from({ length: n }, () => [] as string[]);
-  for (let r = 0; r < 2; r++) {
+  for (let r = 0; r < V.holeCards; r++) {
     for (let k = 1; k <= n; k++) {
       const i = (s.button + k) % n;
       if (s.inHand[i]) s.holes[i].push(deck.pop()!);
@@ -335,11 +361,11 @@ function startHand(s: HoldemState, first: boolean) {
   s.curBet = bb;
   s.minRaise = bb;
   s.turn = s.bbSeat;
-  proceed(s);
+  proceed(s, V);
 }
 
 /** After an action (or at a street start): next player, end of round, or end of hand. */
-function proceed(s: HoldemState) {
+function proceed(s: HoldemState, V: PokerVariant) {
   const L = live(s);
   if (L.length === 1) return finishUncontested(s, L[0]);
   const A = able(s);
@@ -357,11 +383,11 @@ function proceed(s: HoldemState) {
   }
   s.turn = -1;
   if (A.length <= 1) for (const i of L) s.revealed[i] = true; // all-in: hands are tabled
-  if (s.street === 3) return showdown(s);
+  if (s.street === 3) return showdown(s, V);
   s.phase = 'deal';
 }
 
-function nextStreet(s: HoldemState) {
+function nextStreet(s: HoldemState, V: PokerVariant) {
   s.bet = new Array(s.n).fill(0);
   s.street++;
   const k = s.street === 1 ? 3 : 1;
@@ -372,7 +398,7 @@ function nextStreet(s: HoldemState) {
   s.faced = new Array(s.n).fill(0);
   s.last = s.last.map((l, i) => (s.folded[i] || s.allIn[i] ? l : null));
   s.turn = s.button;
-  proceed(s);
+  proceed(s, V);
 }
 
 function finishUncontested(s: HoldemState, w: Seat) {
@@ -393,11 +419,11 @@ function finishUncontested(s: HoldemState, w: Seat) {
   endHand(s);
 }
 
-function showdown(s: HoldemState) {
+function showdown(s: HoldemState, V: PokerVariant) {
   s.bet = new Array(s.n).fill(0);
   const L = live(s);
   for (const i of L) s.revealed[i] = true;
-  const scores = s.holes.map((h, i) => (L.includes(i) ? evalCards([...h, ...s.board]) : -1));
+  const scores = s.holes.map((h, i) => (L.includes(i) ? V.score(h, s.board) : -1));
   const pots = buildPots(s.contrib, s.folded);
   const gain = new Array(s.n).fill(0);
   const results: PotResult[] = [];
@@ -413,7 +439,7 @@ function showdown(s: HoldemState) {
     const share = splitPot(p.amount, winners, s.button, s.n);
     share.forEach((x, i) => (gain[i] += x));
     results.push({ amount: p.amount, winners, cat: handCat(top) });
-    for (const w of winners) if (!best[w]) best[w] = bestFive([...s.holes[w], ...s.board]);
+    for (const w of winners) if (!best[w]) best[w] = V.best(s.holes[w], s.board);
   }
   for (let i = 0; i < s.n; i++) s.stacks[i] += gain[i];
   // merge returned chips into "won" net
@@ -457,135 +483,140 @@ function computePlaces(s: HoldemState): number[] {
 
 /* ------------------------------------------------------------------ engine */
 
-export const holdem: GameEngine<HoldemState, HoldemAction, HoldemView, {}> = {
-  id: 'holdem',
-  counts: [2, 3, 4, 5, 6, 7, 8, 9],
-  coop: false,
-  defaultOptions: () => ({}),
+export type PokerEngine = GameEngine<HoldemState, HoldemAction, HoldemView, {}>;
 
-  setup({ players, seed }) {
-    const n = players.length;
-    if (!this.counts.includes(n)) throw new IllegalAction('bad player count');
-    const button = (seed >>> 0) % n;
-    const s: HoldemState = {
-      n, players, rng: seed >>> 0, handNo: 0, sb: 10, bb: 20, button, sbSeat: 0, bbSeat: 0,
-      stacks: new Array(n).fill(START_STACK), deck: [], holes: [], board: [],
-      inHand: [], folded: [], allIn: [], revealed: [], bet: [], contrib: [], street: 0,
-      curBet: 0, minRaise: 0, acted: [], faced: [], turn: -1, phase: 'bet', last: [],
-      summary: null, startStacks: [], bustOrder: [], places: null,
-    };
-    startHand(s, true);
-    return s;
-  },
+/** Builds the tournament engine for a variant (same state, actions and view for every variant). */
+export function makePoker(V: PokerVariant): PokerEngine {
+  return {
+    id: V.id,
+    counts: [2, 3, 4, 5, 6, 7, 8, 9],
+    coop: false,
+    defaultOptions: () => ({}),
 
-  toAct: (s) => (s.phase === 'bet' && s.turn >= 0 ? [s.turn] : []),
+    setup({ players, seed }) {
+      const n = players.length;
+      if (!this.counts.includes(n)) throw new IllegalAction('bad player count');
+      const button = (seed >>> 0) % n;
+      const s: HoldemState = {
+        n, players, rng: seed >>> 0, handNo: 0, sb: 10, bb: 20, button, sbSeat: 0, bbSeat: 0,
+        stacks: new Array(n).fill(START_STACK), deck: [], holes: [], board: [],
+        inHand: [], folded: [], allIn: [], revealed: [], bet: [], contrib: [], street: 0,
+        curBet: 0, minRaise: 0, acted: [], faced: [], turn: -1, phase: 'bet', last: [],
+        summary: null, startStacks: [], bustOrder: [], places: null,
+      };
+      startHand(s, true, V);
+      return s;
+    },
 
-  apply(s, seat, a) {
-    if (s.phase !== 'bet') throw new IllegalAction('not betting');
-    if (seat !== s.turn) throw new IllegalAction('not your turn');
-    const L = legalFor(s, seat)!;
-    if (!a || typeof a !== 'object') throw new IllegalAction('bad action');
-    const t = structuredClone(s);
-    switch (a.t) {
-      case 'fold':
-        t.folded[seat] = true;
-        t.last[seat] = { k: 'fold', amt: 0 };
-        break;
-      case 'check':
-        if (!L.canCheck) throw new IllegalAction('cannot check');
-        t.last[seat] = { k: 'check', amt: 0 };
-        break;
-      case 'call': {
-        if (L.canCheck) throw new IllegalAction('nothing to call');
-        post(t, seat, L.toCall);
-        t.last[seat] = { k: t.allIn[seat] ? 'allin' : 'call', amt: t.bet[seat] };
-        break;
+    toAct: (s) => (s.phase === 'bet' && s.turn >= 0 ? [s.turn] : []),
+
+    apply(s, seat, a) {
+      if (s.phase !== 'bet') throw new IllegalAction('not betting');
+      if (seat !== s.turn) throw new IllegalAction('not your turn');
+      const L = legalFor(s, seat, V.limit)!;
+      if (!a || typeof a !== 'object') throw new IllegalAction('bad action');
+      const t = structuredClone(s);
+      switch (a.t) {
+        case 'fold':
+          t.folded[seat] = true;
+          t.last[seat] = { k: 'fold', amt: 0 };
+          break;
+        case 'check':
+          if (!L.canCheck) throw new IllegalAction('cannot check');
+          t.last[seat] = { k: 'check', amt: 0 };
+          break;
+        case 'call': {
+          if (L.canCheck) throw new IllegalAction('nothing to call');
+          post(t, seat, L.toCall);
+          t.last[seat] = { k: t.allIn[seat] ? 'allin' : 'call', amt: t.bet[seat] };
+          break;
+        }
+        case 'raise': {
+          const to = a.to;
+          if (!L.canRaise) throw new IllegalAction('cannot raise');
+          if (typeof to !== 'number' || !Number.isInteger(to)) throw new IllegalAction('bad amount');
+          if (to < L.minTo || to > L.maxTo) throw new IllegalAction(`raise must be between ${L.minTo} and ${L.maxTo}`);
+          const wasBet = t.curBet === 0;
+          post(t, seat, to - t.bet[seat]);
+          if (to - t.curBet >= t.minRaise) t.minRaise = to - t.curBet;
+          t.curBet = to;
+          t.last[seat] = { k: t.allIn[seat] ? 'allin' : wasBet ? 'bet' : 'raise', amt: to };
+          break;
+        }
+        default:
+          throw new IllegalAction('unknown action');
       }
-      case 'raise': {
-        const to = a.to;
-        if (!L.canRaise) throw new IllegalAction('cannot raise');
-        if (typeof to !== 'number' || !Number.isInteger(to)) throw new IllegalAction('bad amount');
-        if (to < L.minTo || to > L.maxTo) throw new IllegalAction(`raise must be between ${L.minTo} and ${L.maxTo}`);
-        const wasBet = t.curBet === 0;
-        post(t, seat, to - t.bet[seat]);
-        if (to - t.curBet >= t.minRaise) t.minRaise = to - t.curBet;
-        t.curBet = to;
-        t.last[seat] = { k: t.allIn[seat] ? 'allin' : wasBet ? 'bet' : 'raise', amt: to };
-        break;
-      }
-      default:
-        throw new IllegalAction('unknown action');
-    }
-    t.acted[seat] = true;
-    t.faced[seat] = t.curBet;
-    proceed(t);
-    return t;
-  },
+      t.acted[seat] = true;
+      t.faced[seat] = t.curBet;
+      proceed(t, V);
+      return t;
+    },
 
-  pending(s) {
-    if (s.phase === 'deal') return { delay: able(s).length <= 1 ? 1300 : 700 };
-    if (s.phase === 'show') return { delay: s.summary?.showdown ? 4500 : 3000 };
-    return null;
-  },
+    pending(s) {
+      if (s.phase === 'deal') return { delay: able(s).length <= 1 ? 1300 : 700 };
+      if (s.phase === 'show') return { delay: s.summary?.showdown ? 4500 : 3000 };
+      return null;
+    },
 
-  step(s) {
-    if (s.phase !== 'deal' && s.phase !== 'show') return s;
-    const t = structuredClone(s);
-    if (t.phase === 'deal') nextStreet(t);
-    else if (matchOver(t)) {
-      t.phase = 'over';
-      t.places = computePlaces(t);
-    } else startHand(t, false);
-    return t;
-  },
+    step(s) {
+      if (s.phase !== 'deal' && s.phase !== 'show') return s;
+      const t = structuredClone(s);
+      if (t.phase === 'deal') nextStreet(t, V);
+      else if (matchOver(t)) {
+        t.phase = 'over';
+        t.places = computePlaces(t);
+      } else startHand(t, false, V);
+      return t;
+    },
 
-  view(s, seat) {
-    const { level } = blindsFor(s.handNo);
-    const collected = s.contrib.reduce((a, b) => a + b, 0) - s.bet.reduce((a, b) => a + b, 0);
-    return {
-      n: s.n,
-      me: seat,
-      names: s.players.map((p) => p.name),
-      handNo: s.handNo,
-      sb: s.sb,
-      bb: s.bb,
-      level,
-      levelLeft: HANDS_PER_LEVEL - ((s.handNo - 1) % HANDS_PER_LEVEL),
-      button: s.button,
-      sbSeat: s.sbSeat,
-      bbSeat: s.bbSeat,
-      stacks: s.stacks.slice(),
-      bets: s.bet.slice(),
-      pot: collected,
-      inHand: s.inHand.slice(),
-      folded: s.folded.slice(),
-      allIn: s.allIn.slice(),
-      out: s.stacks.map((x, i) => x === 0 && (!s.inHand[i] || s.phase === 'show' || s.phase === 'over')),
-      holes: s.holes.map((h, i) => (h.length && ((i === seat) || (s.revealed[i] && !s.folded[i])) ? h.slice() : null)),
-      board: s.board.slice(),
-      street: s.street,
-      phase: s.phase,
-      turn: s.turn,
-      curBet: s.curBet,
-      minRaise: s.minRaise,
-      legal: seat >= 0 ? legalFor(s, seat) : null,
-      last: s.last.map((l) => (l ? { ...l } : null)),
-      summary: s.summary ? structuredClone(s.summary) : null,
-      places: s.places ? s.places.slice() : null,
-    };
-  },
+    view(s, seat) {
+      const { level } = blindsFor(s.handNo);
+      const collected = s.contrib.reduce((a, b) => a + b, 0) - s.bet.reduce((a, b) => a + b, 0);
+      return {
+        n: s.n,
+        me: seat,
+        names: s.players.map((p) => p.name),
+        handNo: s.handNo,
+        sb: s.sb,
+        bb: s.bb,
+        level,
+        levelLeft: HANDS_PER_LEVEL - ((s.handNo - 1) % HANDS_PER_LEVEL),
+        button: s.button,
+        sbSeat: s.sbSeat,
+        bbSeat: s.bbSeat,
+        stacks: s.stacks.slice(),
+        bets: s.bet.slice(),
+        pot: collected,
+        inHand: s.inHand.slice(),
+        folded: s.folded.slice(),
+        allIn: s.allIn.slice(),
+        out: s.stacks.map((x, i) => x === 0 && (!s.inHand[i] || s.phase === 'show' || s.phase === 'over')),
+        holes: s.holes.map((h, i) => (h.length && ((i === seat) || (s.revealed[i] && !s.folded[i])) ? h.slice() : null)),
+        board: s.board.slice(),
+        street: s.street,
+        phase: s.phase,
+        turn: s.turn,
+        curBet: s.curBet,
+        minRaise: s.minRaise,
+        legal: seat >= 0 ? legalFor(s, seat, V.limit) : null,
+        last: s.last.map((l) => (l ? { ...l } : null)),
+        summary: s.summary ? structuredClone(s.summary) : null,
+        places: s.places ? s.places.slice() : null,
+      };
+    },
 
-  result(s): GameResult | null {
-    if (s.phase !== 'over' || !s.places) return null;
-    const places = s.places;
-    const winner = places.indexOf(1);
-    const detail: Record<string, number> = { hands: s.handNo };
-    places.forEach((p, i) => (detail[`place${i}`] = p));
-    return { winners: [winner], scores: s.stacks.slice(), detail };
-  },
+    result(s): GameResult | null {
+      if (s.phase !== 'over' || !s.places) return null;
+      const places = s.places;
+      const winner = places.indexOf(1);
+      const detail: Record<string, number> = { hands: s.handNo };
+      places.forEach((p, i) => (detail[`place${i}`] = p));
+      return { winners: [winner], scores: s.stacks.slice(), detail };
+    },
 
-  bot: (v, seat, rand) => botDecide(v, seat, rand),
-};
+    bot: (v, seat, rand) => V.bot(v, seat, rand),
+  };
+}
 
 /* ------------------------------------------------------------------ bot */
 
@@ -635,7 +666,18 @@ export function equity(hole: string[], board: string[], opps: number, samples: n
   return total / samples;
 }
 
-function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction {
+/** What the shared poker bot needs to know about a variant's hands. */
+export interface BotCfg {
+  /** Pre-flop strength on the Chen scale (AA 20, KK 16, AKs 12, 72o about 0). */
+  pre(hole: string[]): number;
+  /** Win probability (ties shared) against `opps` random hands. */
+  equity(hole: string[], board: string[], opps: number, samples: number, rand: () => number): number;
+  /** Monte-Carlo budget for a nominal Hold'em sample count. */
+  samples(n: number): number;
+}
+
+/** Equity-driven tournament bot shared by the poker variants. */
+export const pokerBot = (cfg: BotCfg) => (v: HoldemView, seat: Seat, rand: () => number): HoldemAction => {
   const L = v.legal;
   if (!L) return { t: 'fold' };
   const hole = v.holes[seat]!;
@@ -651,14 +693,14 @@ function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction 
     if (!L.canRaise) return call();
     let to = Math.round(x / 5) * 5;
     to = Math.max(L.minTo, Math.min(L.maxTo, to));
-    // don't leave a silly stub behind: if most of the stack goes in, go all in
-    if (L.maxTo - to < bb * 2 || to > 0.75 * L.maxTo) to = L.maxTo;
+    // don't leave a silly stub behind: if most of the stack goes in, go all in (or as far as the limit allows)
+    if (eff - to < bb * 2 || to > 0.75 * eff) to = L.maxTo;
     return { t: 'raise', to };
   };
   const potOdds = L.toCall / (potNow + L.toCall);
 
   if (v.street === 0) {
-    const sc = chen(hole);
+    const sc = cfg.pre(hole);
     const dealt = v.inHand.filter(Boolean).length;
     const tight = dealt >= 7 ? 1.5 : dealt >= 5 ? 0.5 : dealt <= 2 ? -2 : -0.5;
     const late = seat === v.button || (dealt > 3 && seat === (v.button - 1 + v.n) % v.n);
@@ -671,7 +713,7 @@ function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction 
       if (L.toCall <= bb / 2 + 1 && sc >= pushAt - 3) return call();
       // facing a shove: call with decent equity
       if (L.toCall > 0) {
-        const eq = equity(hole, [], Math.max(1, opps), 150, rand);
+        const eq = cfg.equity(hole, [], Math.max(1, opps), cfg.samples(150), rand);
         if (eq - 0.05 >= potOdds) return call();
       }
       return passive();
@@ -697,7 +739,7 @@ function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction 
       return call();
     }
     if (big) {
-      const eq = equity(hole, [], Math.max(1, opps), 300, rand);
+      const eq = cfg.equity(hole, [], Math.max(1, opps), cfg.samples(300), rand);
       const adj = eq - 0.02 * Math.min(1.5, L.toCall / Math.max(1, potNow - L.toCall));
       if (adj >= potOdds + (dealt <= 2 ? 0 : 0.03) || (sc >= 10 + tight && L.toCall <= 0.2 * eff)) return call();
       return passive();
@@ -709,8 +751,8 @@ function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction 
   }
 
   // post-flop
-  const samples = opps <= 2 ? 250 : opps <= 4 ? 200 : 150;
-  const eq = equity(hole, v.board, Math.max(1, opps), samples, rand);
+  const samples = cfg.samples(opps <= 2 ? 250 : opps <= 4 ? 200 : 150);
+  const eq = cfg.equity(hole, v.board, Math.max(1, opps), samples, rand);
   const river = v.street === 3;
   const betSize = (f: number) => potNow * f;
   if (L.canCheck) {
@@ -737,4 +779,17 @@ function botDecide(v: HoldemView, seat: Seat, rand: () => number): HoldemAction 
     if (r < 0.12 && eq > 0.25) return call();
   }
   return { t: 'fold' };
-}
+};
+
+/* ------------------------------------------------------------------ Texas Hold'em */
+
+export const HOLDEM: PokerVariant = {
+  id: 'holdem',
+  holeCards: 2,
+  limit: 'nl',
+  score: (hole, board) => evalCards([...hole, ...board]),
+  best: (hole, board) => bestFive([...hole, ...board]),
+  bot: pokerBot({ pre: chen, equity, samples: (n) => n }),
+};
+
+export const holdem = makePoker(HOLDEM);

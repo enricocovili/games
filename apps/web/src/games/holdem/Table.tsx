@@ -60,7 +60,21 @@ function Badge({ text, color, x, y }: { text: string; color: string; x: number; 
   );
 }
 
+export interface PokerTableProps {
+  m: MatchCtl<HoldemView, HoldemAction>;
+  /** Hole cards per player (2 Hold'em, 4 Omaha). */
+  holeCards?: number;
+  title?: string;
+  /** Optional live description of my current hand, shown under my name plate. */
+  handLabel?: (v: HoldemView) => string | null;
+}
+
 export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
+  return <PokerTable m={m} />;
+}
+
+/** Table for every community-card poker variant (same view and actions). */
+export function PokerTable({ m, holeCards = 2, title = 'Texas Hold’em', handLabel }: PokerTableProps) {
   const { t } = useI18n();
   const deck = frenchDeck();
   const v = m.view;
@@ -122,6 +136,13 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
   const sum = v.summary;
   const mainWinners = sum ? (sum.pots.find((p) => !p.returned)?.winners ?? []) : [];
   const bestCards = new Set(sum && sum.showdown ? mainWinners.flatMap((w) => sum.best[w] ?? []) : []);
+  // hole card fans: side by side for two, overlapping for more so four still fit between seats
+  const hk = holeCards;
+  const myStep = hk <= 2 ? MW + 8 : 46;
+  const mySpan = MW + (hk - 1) * myStep;
+  const oppStep = hk <= 2 ? 26 : 15;
+  const oppSpan = OW + (hk - 1) * oppStep;
+  const oppRot = (j: number) => (hk <= 2 ? (j === 0 ? -5 : 5) : -7.5 + (j * 15) / (hk - 1));
 
   function doAct(a: HoldemAction) {
     if (!legal) return;
@@ -175,13 +196,13 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
 
     // hole cards
     if (v.inHand[s] && (!folded || mine)) {
-      for (let j = 0; j < 2; j++) {
+      for (let j = 0; j < hk; j++) {
         const code = hole ? hole[j] : null;
-        const off = mine ? (j === 0 ? -cw - 4 : 4) : (j === 0 ? -cw + 10 : -10);
+        const off = mine ? -mySpan / 2 + j * myStep : -oppSpan / 2 + j * oppStep;
         const cx = cardsX + off;
         els.push(
           <Card key={`h${v.handNo}-${s}-${j}`} code={code} deck={deck} family="french" w={cw} x={cx} y={cardsY}
-            rot={mine ? 0 : j === 0 ? -5 : 5} z={mine ? 12 : 6 + j} dim={folded}
+            rot={mine ? 0 : oppRot(j)} z={mine ? 12 + (hk > 2 ? j : 0) : 6 + j} dim={folded}
             selected={!!code && bestCards.has(code) && mainWinners.includes(s)}
             from={{ dx: CX - cx - cw / 2, dy: CY - cardsY - ch / 2 }} label={code ?? undefined} />,
         );
@@ -189,7 +210,7 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
     }
 
     // name plate
-    const plateX = mine ? CX + MW + 24 : x;
+    const plateX = mine ? CX + mySpan / 2 + 20 : x;
     const plateY = mine ? H - 104 : cardsY + ch + 6;
     const plate: CSSProperties = mine
       ? { left: plateX, top: plateY }
@@ -212,6 +233,10 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
     if (cat !== null && cat !== undefined && hole) els.push(<Badge key={`bd${s}`} text={t(`holdem.cat.${cat}`)} color={winner ? 'var(--yellow)' : '#F2F2F2'} x={bX} y={bY} />);
     else if (v.last[s] && !out) els.push(<Badge key={`bd${s}`} text={actLabel(v.last[s]!, t)} color={badgeColor(v.last[s]!.k)} x={bX} y={bY} />);
     if (winner && sum) els.push(<Badge key={`w${s}`} text={`+${sum.won[s]}`} color="var(--yellow)" x={mine ? bX + 90 : x} y={mine ? bY : plateY + 52} />);
+    if (mine && handLabel && v.inHand[s] && !v.folded[s] && !show) {
+      const hl = handLabel(v);
+      if (hl) els.push(<span key="mine" className="tag" style={{ position: 'absolute', left: CX - mySpan / 2 - 12, top: H - 44, transform: 'translateX(-100%)', zIndex: 10, fontSize: 18, lineHeight: '18px', color: 'var(--cyan)', background: 'rgba(0,0,0,0.55)', whiteSpace: 'nowrap' }}>{hl}</span>);
+    }
 
     // bet in front
     if (v.bets[s] > 0) {
@@ -223,7 +248,7 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
 
     // dealer button
     if (s === v.button && !out) {
-      const dx = mine ? CX - MW - 46 : x + (CX - x) * 0.18 + (x < CX ? 44 : -70);
+      const dx = mine ? CX - mySpan / 2 - 42 : x + (CX - x) * 0.18 + (x < CX ? 44 : -70);
       const dy = mine ? H - mh - 8 : y + (CY - y) * 0.18 - 13;
       els.push(<Dealer key="dealer" x={dx} y={dy} />);
     }
@@ -282,12 +307,14 @@ export function HoldemTable({ m }: { m: MatchCtl<HoldemView, HoldemAction> }) {
     const r = Math.round(x / sliderStep) * sliderStep;
     return Math.max(legal.minTo, Math.min(legal.maxTo, r));
   };
-  const quick = legal?.canRaise ? quickAmounts(v, legal) : [];
-  const raiseLabel = legal ? (amount >= legal.maxTo ? t('holdem.btn.allin', { n: legal.maxTo }) : v.curBet === 0 ? t('holdem.btn.bet', { n: amount }) : t('holdem.btn.raise', { n: amount })) : '';
+  // under pot-limit the largest raise can be less than my whole stack
+  const allInTo = v.me >= 0 ? v.bets[v.me] + v.stacks[v.me] : 0;
+  const quick = legal?.canRaise ? quickAmounts(v, legal, allInTo) : [];
+  const raiseLabel = legal ? (amount >= allInTo ? t('holdem.btn.allin', { n: allInTo }) : v.curBet === 0 ? t('holdem.btn.bet', { n: amount }) : t('holdem.btn.raise', { n: amount })) : '';
 
   return (
     <>
-      <Felt w={W} h={H} label="Texas Hold’em">
+      <Felt w={W} h={H} label={title}>
         {els}
         {overlay}
       </Felt>
@@ -341,15 +368,17 @@ function defaultRaise(v: HoldemView, L: NonNullable<HoldemView['legal']>) {
   return Math.max(L.minTo, Math.min(L.maxTo, r));
 }
 
-function quickAmounts(v: HoldemView, L: NonNullable<HoldemView['legal']>) {
+function quickAmounts(v: HoldemView, L: NonNullable<HoldemView['legal']>, allInTo: number) {
   const pot = v.pot + v.bets.reduce((a, b) => a + b, 0);
   const clamp = (x: number) => Math.max(L.minTo, Math.min(L.maxTo, Math.round(x)));
-  return [
+  const out = [
     { key: 'min', to: L.minTo },
     { key: 'half', to: clamp(v.curBet + (pot + L.toCall) / 2) },
     { key: 'pot', to: clamp(v.curBet + pot + L.toCall) },
-    { key: 'allin', to: L.maxTo },
   ];
+  // pot-limit: "Pot" already is the cap unless it covers the whole stack
+  if (L.maxTo >= allInTo) out.push({ key: 'allin', to: L.maxTo });
+  return out;
 }
 
 function summaryLines(v: HoldemView, t: T, name: (s: number) => string): string[] {

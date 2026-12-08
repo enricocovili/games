@@ -32,6 +32,12 @@ export const WEB_GAMES: Record<string, WebGame> = {
   rabbits: { load: () => import('./rabbits'), defaultCount: 3 },
   pigs: { load: () => import('./pigs'), defaultCount: 3 },
   colormatch: { load: () => import('./colormatch'), defaultCount: 4 },
+  rummy: { load: () => import('./rummy'), defaultCount: 3 },
+  crazy8: { load: () => import('./crazy8'), defaultCount: 4 },
+  setteemezzo: { load: () => import('./setteemezzo'), italian: true, defaultCount: 4 },
+  tressette: { load: () => import('./tressette'), italian: true, defaultCount: 4 },
+  omaha: { load: () => import('./omaha'), defaultCount: 4 },
+  burraco: { load: () => import('./burraco'), defaultCount: 4 },
 };
 
 const loaded = new Map<string, GameModule>();

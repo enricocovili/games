@@ -31,7 +31,7 @@ export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'rac
 export const GAMES: CatalogueGame[] = [
   { id: 'briscola', name: 'Briscola', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 10, thumb: [it('1', 'coppe'), it('3', 'denari')] },
   { id: 'scopa', name: 'Scopa', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 15, thumb: [it('7', 'coppe'), it('7', 'denari')] },
-  { id: 'tressette', name: 'Tressette', cat: 'italian', players: '4', deck: 'deck.it40', minutes: 20, thumb: [it('3', 'spade'), it('1', 'bastoni')] },
+  { id: 'tressette', name: 'Tressette', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 20, thumb: [it('3', 'spade'), it('1', 'bastoni')] },
   { id: 'setteemezzo', name: 'Sette e mezzo', cat: 'italian', players: '2–8', deck: 'deck.it40', minutes: 10, thumb: [it('7', 'coppe'), it('R', 'denari')] },
   { id: 'scala40', name: 'Scala 40', cat: 'rummy', players: '2–6', deck: 'deck.fr2', minutes: 30, thumb: [fr('3', 'hearts'), fr('4', 'hearts'), fr('5', 'hearts')] },
   { id: 'pinnacola', name: 'Pinnacola', cat: 'rummy', players: '2–4', deck: 'deck.fr2', minutes: 45, thumb: [fr('2', 'clubs'), joker] },
