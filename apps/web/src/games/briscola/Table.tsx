@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { briscolaRules, type BriscolaView } from '@tavolo/engine';
+import { briscolaRules, type BriscolaView } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { useItalianDeck } from '../../cards/decks';

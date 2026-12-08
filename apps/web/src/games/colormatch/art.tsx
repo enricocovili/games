@@ -1,5 +1,5 @@
 import { CSSProperties, memo } from 'react';
-import type { Card } from '@tavolo/engine/src/games/colormatch';
+import type { Card } from '@enri-games/engine/src/games/colormatch';
 import { Pix } from '../lighthouse/pix';
 
 /** Card body colours (same as the menu thumbnail) and brighter tints for glyphs on black. */

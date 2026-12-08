@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useRef, useState } from 'react';
-import { COLORS, isWild, type Card, type CmAction, type CmView } from '@tavolo/engine/src/games/colormatch';
+import { COLORS, isWild, type Card, type CmAction, type CmView } from '@enri-games/engine/src/games/colormatch';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay } from '../../ui/Chrome';

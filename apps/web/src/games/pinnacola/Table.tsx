@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { rummyRules, pinnacolaRules, type PinView, type PinAction } from '@tavolo/engine';
+import { rummyRules, pinnacolaRules, type PinView, type PinAction } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { frenchDeck } from '../../cards/decks';

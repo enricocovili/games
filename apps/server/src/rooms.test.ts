@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
-import type { ServerMsg, ClientMsg, BriscolaView } from '@tavolo/engine';
+import type { ServerMsg, ClientMsg, BriscolaView } from '@enri-games/engine';
 import { createApp } from './app';
 
 let app: ReturnType<typeof createApp>;

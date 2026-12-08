@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import sirv from 'sirv';
 import { WebSocketServer } from 'ws';
-import type { ClientMsg } from '@tavolo/engine';
+import type { ClientMsg } from '@enri-games/engine';
 import { Lobby, Conn } from './rooms';
 
 const MAX_MSG = 16 * 1024;

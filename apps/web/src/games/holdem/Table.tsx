@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useRef, useState } from 'react';
-import type { HoldemView, HoldemAction, LastAct } from '@tavolo/engine';
+import type { HoldemView, HoldemAction, LastAct } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { frenchDeck } from '../../cards/decks';

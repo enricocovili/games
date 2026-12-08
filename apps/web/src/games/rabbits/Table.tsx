@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { rabbitsRules, type RabbitsAction, type RabbitsView } from '@tavolo/engine';
+import { rabbitsRules, type RabbitsAction, type RabbitsView } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay } from '../../ui/Chrome';

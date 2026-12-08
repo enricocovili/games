@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ClientMsg, ServerMsg, RoomInfo, GameResult } from '@tavolo/engine';
+import type { ClientMsg, ServerMsg, RoomInfo, GameResult } from '@enri-games/engine';
 import { clientId, getPref, K } from '../lib/prefs';
 import { navigate } from '../lib/router';
 import { MatchCtl } from '../games/match';

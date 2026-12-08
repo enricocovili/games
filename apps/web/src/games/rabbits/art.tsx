@@ -1,5 +1,5 @@
 import { CSSProperties, memo } from 'react';
-import { rabbitsRules } from '@tavolo/engine';
+import { rabbitsRules } from '@enri-games/engine';
 import { Pix } from '../lighthouse/pix';
 
 /** Rabbit head, front view: long ears, pink inner ears, nose and cheeks. */

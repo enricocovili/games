@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import { getEngine, makeRand, randomSeed, GameEngine, IllegalAction, ClientMsg, ServerMsg, RoomInfo, PlayerInfo, ROOM_CODE_RE } from '@tavolo/engine';
+import { getEngine, makeRand, randomSeed, GameEngine, IllegalAction, ClientMsg, ServerMsg, RoomInfo, PlayerInfo, ROOM_CODE_RE } from '@enri-games/engine';
 
 const BOT_NAMES = ['Marco', 'Giulia', 'Luca', 'Sofia', 'Paolo', 'Chiara', 'Nico', 'Elena', 'Gianni'];
 const BOT_DELAY = 800;

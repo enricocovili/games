@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { scopaRules, type ScopaView, type ScopaAction } from '@tavolo/engine';
+import { scopaRules, type ScopaView, type ScopaAction } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { useItalianDeck } from '../../cards/decks';

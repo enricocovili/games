@@ -11,7 +11,7 @@ import zlib from 'node:zlib';
 function precompress(): Plugin {
   let outDir = 'dist';
   return {
-    name: 'tavolo-precompress',
+    name: 'games-precompress',
     apply: 'build',
     configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); },
     closeBundle() {

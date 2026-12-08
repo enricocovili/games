@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from 'react';
-import { EMOTES } from '@tavolo/engine';
+import { EMOTES } from '@enri-games/engine';
 import { useI18n } from '../i18n';
 import { useRoom } from '../net/useRoom';
 import { findGame, gameName } from '../catalogue';

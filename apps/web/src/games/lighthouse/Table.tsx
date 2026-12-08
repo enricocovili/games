@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { lighthouseRules, type LighthouseAction, type LighthouseView } from '@tavolo/engine';
+import { lighthouseRules, type LighthouseAction, type LighthouseView } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay, Seat } from '../../ui/Chrome';

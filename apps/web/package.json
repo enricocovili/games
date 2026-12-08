@@ -1,5 +1,5 @@
 {
-  "name": "@tavolo/web",
+  "name": "@enri-games/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@tavolo/engine": "*",
+    "@enri-games/engine": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

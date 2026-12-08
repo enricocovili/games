@@ -13,7 +13,7 @@ type Row = { header: true; label: string } | { header: false; g: CatalogueGame; 
 export function Select() {
   const { t, lang } = useI18n();
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState(() => Math.max(0, Number(sessionStorage.getItem('tavolo.sel') ?? 0)));
+  const [sel, setSel] = useState(() => Math.max(0, Number(sessionStorage.getItem('games.sel') ?? 0)));
   const [code, setCode] = useState('');
   const viewRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLAnchorElement>(null);
@@ -35,7 +35,7 @@ export function Select() {
 
   const cur = games[Math.min(sel, Math.max(0, games.length - 1))];
   const selIdx = cur ? games.indexOf(cur) : 0;
-  useEffect(() => { sessionStorage.setItem('tavolo.sel', String(selIdx)); }, [selIdx]);
+  useEffect(() => { sessionStorage.setItem('games.sel', String(selIdx)); }, [selIdx]);
 
   const selRow = Math.max(0, rows.findIndex((r) => !r.header && r.gi === selIdx));
   const offset = Math.round(VIEW / 2 - (selRow * ROW + ROW / 2));

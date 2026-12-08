@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { makeRand, randomSeed, GameEngine, GameResult, IllegalAction, PlayerInfo } from '@tavolo/engine';
+import { makeRand, randomSeed, GameEngine, GameResult, IllegalAction, PlayerInfo } from '@enri-games/engine';
 import { sfx } from '../lib/sfx';
 
 export interface MatchPlayer { name: string; bot: boolean; connected?: boolean }

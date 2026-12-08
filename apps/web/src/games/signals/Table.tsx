@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { signalsRules, type SignalsAction, type SignalsView } from '@tavolo/engine';
+import { signalsRules, type SignalsAction, type SignalsView } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay } from '../../ui/Chrome';

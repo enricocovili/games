@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { rummyRules, scala40Rules, type Scala40View, type Scala40Action } from '@tavolo/engine';
+import { rummyRules, scala40Rules, type Scala40View, type Scala40Action } from '@enri-games/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { frenchDeck } from '../../cards/decks';

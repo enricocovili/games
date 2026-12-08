@@ -6,7 +6,7 @@ export type Sfx = 'move' | 'select' | 'back' | 'type' | 'coin' | 'shuffle' | 'de
 let ac: AudioContext | null = null;
 
 export function sfx(name: Sfx, times?: number[]) {
-  if (getPref('tavolo.sound', 'on') === 'off') return;
+  if (getPref('games.sound', 'on') === 'off') return;
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   try {

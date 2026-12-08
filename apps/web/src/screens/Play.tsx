@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { GameEngine, PlayerInfo } from '@tavolo/engine';
+import type { GameEngine, PlayerInfo } from '@enri-games/engine';
 import { useI18n } from '../i18n';
 import { usePref, K } from '../lib/prefs';
 import { findGame, gameName } from '../catalogue';

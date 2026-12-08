@@ -1,4 +1,4 @@
-import { face, isJoker, isRed, frRankChar } from '@tavolo/engine';
+import { face, isJoker, isRed, frRankChar } from '@enri-games/engine';
 import { usePref, K } from '../lib/prefs';
 
 export interface DeckSource { title: string; url: string; author: string; license: string; licenseUrl?: string }

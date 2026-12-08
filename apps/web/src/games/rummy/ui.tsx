@@ -1,6 +1,6 @@
 /** Shared table pieces for the rummy games (Scala 40, Pinnacola). */
 import { CSSProperties, ReactNode, useMemo, useState } from 'react';
-import { face, frRankChar, frSuit, isJoker, rummyRules } from '@tavolo/engine';
+import { face, frRankChar, frSuit, isJoker, rummyRules } from '@enri-games/engine';
 import type { DeckInfo } from '../../cards/decks';
 import { Card, aspect } from '../../ui/Card';
 import './strings';

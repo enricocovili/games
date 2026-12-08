@@ -23,7 +23,7 @@ const OUT_DIR = path.join(HERE, '.out');
 const PUBLIC_DIR = path.join(ROOT, 'apps/web/public/cards');
 const DECKS_JSON = path.join(ROOT, 'apps/web/src/cards/decks.json');
 
-const UA = 'tavolo-card-pipeline/0.1 (card asset build script)';
+const UA = 'games-card-pipeline/0.1 (card asset build script)';
 const API = 'https://commons.wikimedia.org/w/api.php';
 
 sharp.cache(false);

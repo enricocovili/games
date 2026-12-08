@@ -1,5 +1,5 @@
 import { ComponentType, useEffect, useState } from 'react';
-import type { GameEngine } from '@tavolo/engine';
+import type { GameEngine } from '@enri-games/engine';
 import { MatchCtl } from './match';
 
 export interface RulesText { en: string[]; it: string[] }
@@ -68,7 +68,7 @@ export function useGameModule(id: string | undefined): GameModule | null {
       () => { if (live) bump((x) => x + 1); },
       () => {
         if (!live) return;
-        const k = 'tavolo.chunkReload';
+        const k = 'games.chunkReload';
         if (sessionStorage.getItem(k) !== id) { sessionStorage.setItem(k, id); location.reload(); }
       },
     );

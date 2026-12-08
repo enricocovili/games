@@ -1,4 +1,4 @@
-# Tavolo · games.enricocovili.com
+# Enri's games · games.enricocovili.com
 
 Retro-arcade card-game platform: Italian classics with real regional card scans, rummy, poker and original co-op games.
 Play solo against bots, or online with friends via a room link (no accounts: a nickname is stored in the browser).

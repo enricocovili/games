@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { registry, getEngine, makeRand, type ServerMsg } from '@tavolo/engine';
+import { registry, getEngine, makeRand, type ServerMsg } from '@enri-games/engine';
 import { createApp } from './app';
 import { setDelayScale } from './rooms';
 

@@ -1,5 +1,5 @@
 import { CSSProperties } from 'react';
-import type { Card } from '@tavolo/engine/src/games/pigs';
+import type { Card } from '@enri-games/engine/src/games/pigs';
 import { Pix } from '../lighthouse/pix';
 import { PIG_CHIP, PIG_PAL, PIG_ROWS } from './sprite';
 

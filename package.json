@@ -1,5 +1,5 @@
 {
-  "name": "tavolo",
+  "name": "enri-games",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -7,9 +7,9 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @tavolo/web",
-    "dev:server": "npm run dev -w @tavolo/server",
-    "build": "npm run build -w @tavolo/web && npm run build -w @tavolo/server",
+    "dev": "npm run dev -w @enri-games/web",
+    "dev:server": "npm run dev -w @enri-games/server",
+    "build": "npm run build -w @enri-games/web && npm run build -w @enri-games/server",
     "start": "node apps/server/dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc -p packages/engine && tsc -p apps/web && tsc -p apps/server",

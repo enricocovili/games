@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FINISH, PIGS, type Card, type PigsAction, type PigsView } from '@tavolo/engine/src/games/pigs';
+import { FINISH, PIGS, type Card, type PigsAction, type PigsView } from '@enri-games/engine/src/games/pigs';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay } from '../../ui/Chrome';

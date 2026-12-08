@@ -33,11 +33,11 @@ export function usePref(key: string, fallback: string): [string, (v: string) => 
 }
 
 export const K = {
-  sound: 'tavolo.sound',
-  deck: 'tavolo.deck',
-  lang: 'tavolo.lang',
-  name: 'tavolo.name',
-  client: 'tavolo.client',
+  sound: 'games.sound',
+  deck: 'games.deck',
+  lang: 'games.lang',
+  name: 'games.name',
+  client: 'games.client',
 } as const;
 
 export function clientId(): string {

@@ -1,5 +1,5 @@
 import { CSSProperties, ReactNode } from 'react';
-import type { lighthouseRules } from '@tavolo/engine';
+import type { lighthouseRules } from '@enri-games/engine';
 import { Pix, BigNum } from './pix';
 
 type Lamp = lighthouseRules.Lamp;
