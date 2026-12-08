@@ -156,6 +156,19 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
 @media (hover: hover) { .pg-card:hover { transform: translateY(-10px); } }
 @keyframes pg-bob { 50% { transform: translateY(-3px); } }
 .pg-bob { animation: pg-bob 420ms steps(2, end) infinite; outline: 2px solid var(--yellow); outline-offset: 2px; }
+/* Color match: rounded-rectangle table, card lift, last-card badge, direction marquee */
+.cm-root .table-rim { border-radius: 52px; }
+.cm-root .felt { border-radius: 40px; }
+.cm-root .felt::before { inset: 10px; border-radius: 32px; }
+.cm-root--tall .rotate-hint { display: none !important; } /* the tall stage is made for portrait */
+.cm-card { cursor: pointer; transition: transform 90ms steps(3, end); }
+.cm-card--ok { transform: translateY(-8px); }
+.cm-card--sel, .cm-card--ok:focus-visible { transform: translateY(-20px); }
+@media (hover: hover) { .cm-card--ok:hover { transform: translateY(-20px); } .cm-card--draw:hover, .cm-swatch:hover { filter: brightness(1.2); } }
+.cm-card--draw { outline: 2px dashed var(--yellow); outline-offset: 4px; }
+.cm-swatch:active { transform: translate(2px, 2px); }
+.cm-last { color: #000; background: var(--yellow); padding: 3px 5px; white-space: nowrap; box-shadow: 0 0 0 2px #000; animation: a-blink 0.9s steps(1) infinite; z-index: 2; }
+@keyframes cm-flow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 @keyframes a-blink { 50% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--r, 0deg)); } to { opacity: 1; transform: translate(0, 0) rotate(var(--r, 0deg)); } }
 @keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }

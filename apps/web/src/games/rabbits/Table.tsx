@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { rabbitsRules, type RabbitsAction, type RabbitsView } from '@tavolo/engine';
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
@@ -25,29 +25,36 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   const prev = useRef<RabbitsView | null>(null);
   const [spin, setSpin] = useState<number[] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  /** Board as it was before a busting roll, shown until the dice stop tumbling. */
+  const [frozen, setFrozen] = useState<Pick<RabbitsView, 'grill' | 'dead' | 'stacks' | 'scores'> | null>(null);
 
   const name = (seat: number) => (v && seat === v.me ? t('common.you') : v?.names[seat] ?? '');
   const tileLabel = (n: number) => { const s = rabbitsRules.tileRabbits(n); return s === 1 ? t('rb.tile.one', { n }) : t('rb.tile', { n, s }); };
   const faceName = (f: number) => (f === rabbitsRules.RABBIT ? t('rb.rabbitFace') : String(f));
 
-  useEffect(() => {
+  // layout effect: start the tumble (and freeze the board) before the new roll is ever painted
+  useLayoutEffect(() => {
     const p = prev.current;
     prev.current = v;
     if (!v) return;
     if (!p) { sfx('shuffle'); return; }
     if (v.rolled && v.rolls !== p.rolls) {
       sfx('dice');
-      if (v.phase === 'end' && v.last?.kind === 'bust') setTimeout(() => sfx('back'), SPIN_MS);
+      const bust = v.phase === 'end' && v.last?.kind === 'bust';
+      if (bust) {
+        setTimeout(() => sfx('back'), SPIN_MS);
+        setFrozen({ grill: p.grill, dead: p.dead, stacks: p.stacks, scores: p.scores });
+      }
       // tumble: cycle random faces briefly, then show the real roll
       const n = v.rolled.length;
       let k = 0;
       setSpin(Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)));
       const id = setInterval(() => {
         k++;
-        if (k * 80 >= SPIN_MS) { clearInterval(id); setSpin(null); return; }
+        if (k * 80 >= SPIN_MS) { clearInterval(id); setSpin(null); setFrozen(null); return; }
         setSpin(Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)));
       }, 80);
-      return () => { clearInterval(id); setSpin(null); };
+      return () => { clearInterval(id); setSpin(null); setFrozen(null); };
     }
     if (v.kept.length > p.kept.length && v.phase !== 'end') sfx('play');
     if (v.phase === 'end' && p.phase !== 'end' && v.last) {
@@ -61,6 +68,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   if (!v) return null;
   const myTurn = m.myTurn && v.phase === 'play';
   const spinning = spin !== null;
+  const board = frozen ?? v;
   const act = (a: RabbitsAction) => { setHover(null); m.act(a); };
   const claimable = (c: Claim) => myTurn && !spinning ? () => act({ type: 'claim', claim: c }) : undefined;
 
@@ -69,7 +77,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   const grillClaim = v.claims.find((c) => c.from === 'grill');
   const grill = rabbitsRules.TILES.map((n, i) => {
     const x = gx0 + i * (TW + GAP);
-    const up = v.grill.includes(n), down = v.dead.includes(n);
+    const up = board.grill.includes(n), down = board.dead.includes(n);
     if (!up && !down) return <div key={`s${n}`} className="slot" style={{ position: 'absolute', left: x, top: GRILL_Y, width: TW, height: 86, opacity: 0.35 }} />;
     const hot = !!(up && grillClaim && grillClaim.tile === n && myTurn);
     return (
@@ -131,7 +139,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   const PW = Math.min(150, Math.floor((W - 200 - (v.n - 1) * 10) / v.n));
   const px0 = (W - (v.n * PW + (v.n - 1) * 10)) / 2;
   const panels = order.map((seat, i) => {
-    const st = v.stacks[seat];
+    const st = board.stacks[seat];
     const top = st.length ? st[st.length - 1] : null;
     const steal = v.claims.find((c) => c.from === 'steal' && c.seat === seat);
     const active = m.toAct.includes(seat) || (v.phase === 'end' && v.turn === seat);
@@ -154,7 +162,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--pix)', fontSize: 14, color: 'var(--yellow)' }}>
-              {v.scores[seat]} <RabbitIcon px={2} />
+              {board.scores[seat]} <RabbitIcon px={2} />
             </span>
             <span className="muted" style={{ fontSize: 18, lineHeight: 1 }}>{st.length ? t(st.length === 1 ? 'rb.stack.one' : 'rb.stack', { n: st.length }) : t('rb.empty')}</span>
           </div>

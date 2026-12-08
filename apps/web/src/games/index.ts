@@ -31,6 +31,7 @@ export const WEB_GAMES: Record<string, WebGame> = {
   signals: { load: () => import('./signals'), defaultCount: 3 },
   rabbits: { load: () => import('./rabbits'), defaultCount: 3 },
   pigs: { load: () => import('./pigs'), defaultCount: 3 },
+  colormatch: { load: () => import('./colormatch'), defaultCount: 4 },
 };
 
 const loaded = new Map<string, GameModule>();

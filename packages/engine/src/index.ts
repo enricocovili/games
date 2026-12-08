@@ -21,4 +21,6 @@ export * as rabbitsRules from './games/rabbits';
 export type { RabbitsView, RabbitsAction } from './games/rabbits';
 export * as pigsRules from './games/pigs';
 export type { PigsView, PigsAction } from './games/pigs';
+export * as colormatchRules from './games/colormatch';
+export type { CmView, CmAction } from './games/colormatch';
 export * from './protocol';

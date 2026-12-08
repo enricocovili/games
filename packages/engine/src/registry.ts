@@ -8,6 +8,7 @@ import { signals } from './games/signals';
 import { scopa } from './games/scopa';
 import { rabbits } from './games/rabbits';
 import { pigs } from './games/pigs';
+import { colormatch } from './games/colormatch';
 
 export const registry = {
   scala40,
@@ -19,6 +20,7 @@ export const registry = {
   scopa,
   rabbits,
   pigs,
+  colormatch,
 } satisfies Record<string, GameEngine>;
 
 export type GameId = keyof typeof registry;
