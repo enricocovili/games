@@ -60,21 +60,85 @@ export function useSort() {
 
 /* ----------------------------------------------------------------- hand */
 
+/** One row of a hand laid out over several rows: cards spread between x0 and x1 with their top at y. */
+export interface HandRow { x0: number; x1: number; y: number }
+
+/** Cards per row when n cards are spread over rows of these widths: each card goes where the overlap stays smallest. */
+function rowCounts(n: number, spans: number[], cw: number) {
+  const out = spans.map(() => 0);
+  for (let c = 0; c < n; c++) {
+    let best = 0, bestStep = -1;
+    spans.forEach((span, r) => {
+      const s = out[r] === 0 ? Infinity : rowStep(out[r] + 1, span, cw);
+      if (s > bestStep) { best = r; bestStep = s; }
+    });
+    out[best]++;
+  }
+  return out;
+}
+
+const rowStep = (count: number, span: number, cw: number) => (count > 1 ? Math.min(cw + 8, (span - cw) / (count - 1)) : cw);
+
+/**
+ * Tall stages: the first of `layouts` (1 row, 2 rows…) whose cards stay at least `minStep` apart, so every card
+ * keeps a tappable strip; the last one when none does.
+ */
+export function pickHandRows(n: number, cw: number, layouts: HandRow[][], minStep: number): HandRow[] {
+  for (const rows of layouts) {
+    const counts = rowCounts(n, rows.map((r) => r.x1 - r.x0), cw);
+    if (rows.every((r, i) => counts[i] <= 1 || rowStep(counts[i], r.x1 - r.x0, cw) >= minStep)) return rows;
+  }
+  return layouts[layouts.length - 1];
+}
+
+/**
+ * Left edge of a stadium felt (the Felt on a tall stage: W×H, ends rounded with radius min(206, W/2)) at height y;
+ * the right edge is W minus it.
+ */
+export function stadiumInset(W: number, H: number, y: number) {
+  const R = Math.min(206, W / 2);
+  const d = Math.max(0, Math.min(y, H - y));
+  return d >= R ? 0 : R - Math.sqrt(R * R - (R - d) * (R - d));
+}
+
+/**
+ * Hand rows on a tall stadium stage, anchored to the bottom (the lowest row ends `bottom` above the felt's edge),
+ * for 1, 2 and 3 rows (three overlap, leaving each upper row's top strip to tap). Each row keeps `margin` inside
+ * the rounded end, so the lower rows are narrower.
+ */
+export function stadiumHandLayouts(W: number, H: number, ch: number, bottom = 30, margin = 10): HandRow[][] {
+  const rows = (k: number, gap: number, lift = 0) => Array.from({ length: k }, (_, i) => {
+    const y = H - bottom - lift - ch - (k - 1 - i) * gap;
+    const x0 = Math.ceil(Math.max(stadiumInset(W, H, y), stadiumInset(W, H, y + ch)) + margin);
+    return { x0, x1: W - x0, y };
+  });
+  // a single row sits a little higher, where the rounded end is wider
+  return [rows(1, 0, Math.round(ch / 2)), rows(2, ch + 8), rows(3, Math.round(ch * 0.64))];
+}
+
 export function RummyHand(p: {
   cards: string[]; selected: string[]; onToggle?: (c: string) => void; deck: DeckInfo | null;
   x0: number; x1: number; y: number; cw: number; label: (c: string) => string; fresh?: string[];
+  /** Tall stages: spread the hand over these rows (top to bottom) instead of one fan between x0 and x1. */
+  rows?: HandRow[];
 }) {
   const n = p.cards.length;
-  const span = p.x1 - p.x0;
-  const step = n > 1 ? Math.min(p.cw + 8, (span - p.cw) / (n - 1)) : 0;
-  const total = p.cw + step * Math.max(0, n - 1);
-  const left = p.x0 + (span - total) / 2;
+  const rows = p.rows?.length ? p.rows : [{ x0: p.x0, x1: p.x1, y: p.y }];
+  const counts = rows.length === 1 ? [n] : rowCounts(n, rows.map((r) => r.x1 - r.x0), p.cw);
+  const pos: { x: number; y: number }[] = [];
+  rows.forEach((r, ri) => {
+    const k = counts[ri], span = r.x1 - r.x0;
+    const step = k > 1 ? rowStep(k, span, p.cw) : 0;
+    const total = p.cw + step * Math.max(0, k - 1);
+    const left = r.x0 + (span - total) / 2;
+    for (let i = 0; i < k; i++) pos.push({ x: Math.round(left + i * step), y: r.y });
+  });
   return (
     <>
       {p.cards.map((c, i) => {
         const on = p.selected.includes(c);
         return (
-          <Card key={c} code={c} deck={p.deck} family="french" w={p.cw} x={Math.round(left + i * step)} y={p.y - (on ? 18 : 0)} z={20 + i}
+          <Card key={c} code={c} deck={p.deck} family="french" w={p.cw} x={pos[i].x} y={pos[i].y - (on ? 18 : 0)} z={20 + i}
             selected={on} onClick={p.onToggle ? () => p.onToggle!(c) : undefined} disabled={!p.onToggle} label={p.label(c)}
             from={p.fresh?.includes(c) ? { dx: 0, dy: -160 } : undefined} />
         );

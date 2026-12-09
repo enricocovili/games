@@ -3,6 +3,7 @@ import { signalsRules, type SignalsAction, type SignalsView } from '@enri-games/
 import { MatchCtl } from '../match';
 import { useI18n } from '../../i18n';
 import { Felt, ResultOverlay } from '../../ui/Chrome';
+import { useTallStage } from '../../ui/tableScale';
 import { sfx } from '../../lib/sfx';
 import { CardShell } from '../lighthouse/art';
 import { Pix, BigNum } from '../lighthouse/pix';
@@ -10,9 +11,49 @@ import './strings';
 
 type Lantern = signalsRules.Lantern;
 
-const W = 1120, H = 600;
-const CW = 76, CH = Math.round(CW * 1.4);
-const PW = 56, PH = Math.round(PW * 1.4); // played cards
+/**
+ * Two stages: a wide one for desktops and landscape, a tall one (400×780) for portrait phones: the other seats
+ * around the top cap, the target in the middle, my lantern between the two tracks, my hand above the bottom cap
+ * and the band legend in it.
+ */
+const WIDE = {
+  tall: false, W: 1120, H: 600,
+  CW: 76, PW: 56, // hand and played cards
+  block: 200, lanternPx: 4,
+  /** Centre of each other seat's block, by number of other players. */
+  spots: (k: number): [number, number][] => {
+    if (k === 1) return [[560, 34]];
+    if (k === 2) return [[300, 60], [820, 60]];
+    if (k === 3) return [[200, 190], [560, 22], [920, 190]];
+    return [[190, 210], [400, 30], [720, 30], [930, 210]];
+  },
+  centre: (k: number) => ({ w: 300, y: k <= 2 ? 178 : 168 }),
+  me: { y: 336 },
+  voyages: { x: 92, y: 440, pip: 30, gap: 6 },
+  hull: { x: 1120 - 250, y: 440, pip: 34, gap: 8 },
+  legend: { x: 1120 - 262, y: 396 },
+  label: 9,
+  hand: { gap: 12, bottom: 20 },
+};
+const TALL: typeof WIDE = {
+  tall: true, W: 400, H: 780,
+  CW: 64, PW: 52,
+  block: 170, lanternPx: 4,
+  // seats go round the top cap clockwise from my left, as on the wide table
+  spots: (k: number): [number, number][] => {
+    if (k === 1) return [[200, 36]];
+    if (k === 2) return [[112, 72], [288, 72]];
+    if (k === 3) return [[96, 150], [200, 22], [304, 150]];
+    return [[92, 196], [120, 70], [280, 70], [308, 196]];
+  },
+  centre: (k: number) => ({ w: 280, y: [230, 230, 248, 288, 310][k] ?? 310 }),
+  me: { y: 462 },
+  voyages: { x: 22, y: 470, pip: 26, gap: 4 },
+  hull: { x: 270, y: 470, pip: 30, gap: 6 },
+  legend: { x: -1, y: 696 }, // x < 0: centred
+  label: 10,
+  hand: { gap: 6, bottom: 104 },
+};
 const NIGHT = '#0D1326';
 
 export const BAND_COLOR: Record<Lantern, string> = { red: '#FF4B4B', amber: '#FFB000', green: '#39FF6A' };
@@ -77,17 +118,12 @@ function NumCard(p: { code: string | null; w: number; x?: number; y?: number; z?
   return <CardShell {...rest} h={h} bg="#F2EBD9">{numFace(code, p.w, h)}</CardShell>;
 }
 
-/** Centre of each other seat's block, by number of other players. */
-function seatSpots(k: number): [number, number][] {
-  if (k === 1) return [[560, 34]];
-  if (k === 2) return [[300, 60], [820, 60]];
-  if (k === 3) return [[200, 190], [560, 22], [920, 190]];
-  return [[190, 210], [400, 30], [720, 30], [930, 210]];
-}
-
 export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> }) {
   const { t } = useI18n();
   const v = m.view;
+  const g = useTallStage(WIDE, TALL) ? TALL : WIDE;
+  const { W, H, CW, PW } = g;
+  const CH = Math.round(CW * 1.4), PH = Math.round(PW * 1.4);
   const prev = useRef<SignalsView | null>(null);
 
   useEffect(() => {
@@ -110,7 +146,7 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
   const bandName = (l: Lantern) => t(`sg.${l}`);
   const reveal = (v.phase === 'reveal' || v.phase === 'over') && v.last ? v.last : null;
   const others = Array.from({ length: v.n }, (_, s) => (v.me + 1 + s) % v.n).slice(0, v.n - 1);
-  const spots = seatSpots(others.length);
+  const spots = g.spots(others.length);
 
   const lanternState = (seat: number): Lantern | 'hidden' | 'fog' | null => {
     if (reveal) return reveal.lanterns[seat];
@@ -136,13 +172,13 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
     const pk = pickOf(seat);
     const st = acting(seat) ? t('sg.thinking') : v.phase === 'lantern' || v.phase === 'card' ? t('sg.ready') : '';
     return (
-      <div key={seat} style={{ position: 'absolute', left: cx - 100, top, width: 200, zIndex: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+      <div key={seat} style={{ position: 'absolute', left: cx - g.block / 2, top, width: g.block, zIndex: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span className={`tag ${acting(seat) ? 'tag--turn' : ''}`}>{acting(seat) ? '▶ ' : ''}{name(seat)}</span>
-          {st && <span className="tag" style={{ background: 'transparent', color: acting(seat) ? '#C8C8C8' : '#9CFFB5', padding: 0 }}>{acting(seat) ? '…' : '✓'} {st}</span>}
+          {st && <span className="tag" title={g.tall ? st : undefined} style={{ background: 'transparent', color: acting(seat) ? '#C8C8C8' : '#9CFFB5', padding: 0 }}>{acting(seat) ? '…' : '✓'}{g.tall ? <span className="sr-only"> {st}</span> : ` ${st}`}</span>}
         </div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', height: PH }}>
-          <LanternToken state={lanternState(seat)} label={lanternLabel(seat)} />
+          <LanternToken state={lanternState(seat)} label={lanternLabel(seat)} px={g.lanternPx} />
           {pk ? (
             <NumCard key={`${v.voyage}-${pk.code ?? 'back'}`} code={pk.shown ? pk.code : null} w={PW} label={pk.shown && pk.code ? String(signalsRules.valOf(pk.code)) : undefined} from={{ dx: 0, dy: seat === v.me ? 60 : -30 }} />
           ) : (
@@ -155,8 +191,9 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
 
   /* ---------- centre: target */
   const resultLine = reveal ? `${reveal.cards.map((c) => signalsRules.valOf(c)).join(' + ')} = ${reveal.sum}` : '';
+  const cbox = g.centre(others.length);
   const centre = (
-    <div style={{ position: 'absolute', left: W / 2 - 150, top: v.n <= 3 ? 178 : 168, width: 300, zIndex: 4, background: 'rgba(0,0,0,0.82)', boxShadow: '0 0 0 3px #F2F2F2, 0 0 0 6px #000, 0 0 0 9px var(--cyan)', padding: '10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+    <div style={{ position: 'absolute', left: W / 2 - cbox.w / 2, top: cbox.y, width: cbox.w, zIndex: 4, background: 'rgba(0,0,0,0.82)', boxShadow: '0 0 0 3px #F2F2F2, 0 0 0 6px #000, 0 0 0 9px var(--cyan)', padding: '10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <span className="pix" style={{ fontSize: 9, color: 'var(--cyan)' }}>{t('sg.voyage', { n: v.voyage })}</span>
         {v.foggy && <span className="pix" style={{ fontSize: 9, color: '#000', background: '#C8CCD8', padding: '2px 4px' }}>{t('sg.fog')}</span>}
@@ -178,24 +215,25 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
   );
 
   /* ---------- tracks */
+  const VY = g.voyages, HL = g.hull;
   const tracks = (
     <>
-      <div style={{ position: 'absolute', left: 92, top: 440, zIndex: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="pix" style={{ fontSize: 9, color: '#9CFFB5' }}>{t('sg.voyages')} {v.successes}/{signalsRules.GOAL}</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 30px)', gap: 6 }}>
+      <div style={{ position: 'absolute', left: VY.x, top: VY.y, zIndex: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="pix" style={{ fontSize: g.label, color: '#9CFFB5' }}>{t('sg.voyages')} {v.successes}/{signalsRules.GOAL}</span>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(4, ${VY.pip}px)`, gap: VY.gap }}>
           {Array.from({ length: signalsRules.GOAL }, (_, i) => (
-            <span key={i} style={{ width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: i < v.successes ? '#0B1440' : 'rgba(0,0,0,0.35)', boxShadow: `0 0 0 2px ${i < v.successes ? '#39FF6A' : '#2E7A4A'}` }}>
+            <span key={i} style={{ width: VY.pip, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: i < v.successes ? '#0B1440' : 'rgba(0,0,0,0.35)', boxShadow: `0 0 0 2px ${i < v.successes ? '#39FF6A' : '#2E7A4A'}` }}>
               {i < v.successes && <Pix rows={shipRows} px={2} pal={{ F: '#FFD400', M: '#7A4A22', S: '#F2EBD9', H: '#8B4A1C' }} />}
             </span>
           ))}
         </div>
       </div>
-      <div style={{ position: 'absolute', left: W - 250, top: 440, zIndex: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="pix" style={{ fontSize: 9, color: '#FFB0B0' }}>{t('sg.hull')} {signalsRules.MAX_DAMAGE - v.damage}/{signalsRules.MAX_DAMAGE}</span>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ position: 'absolute', left: HL.x, top: HL.y, zIndex: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="pix" style={{ fontSize: g.label, color: '#FFB0B0' }}>{t('sg.hull')} {signalsRules.MAX_DAMAGE - v.damage}/{signalsRules.MAX_DAMAGE}</span>
+        <div style={{ display: 'flex', gap: HL.gap }}>
           {Array.from({ length: signalsRules.MAX_DAMAGE }, (_, i) => {
             const broken = i >= signalsRules.MAX_DAMAGE - v.damage;
-            return <span key={i} style={{ width: 34, height: 18, background: broken ? 'transparent' : '#8B4A1C', boxShadow: `0 0 0 2px ${broken ? '#FF4B4B' : '#F2EBD9'}`, backgroundImage: broken ? 'repeating-linear-gradient(45deg, #FF4B4B 0 3px, transparent 3px 8px)' : undefined }} />;
+            return <span key={i} style={{ width: HL.pip, height: 18, background: broken ? 'transparent' : '#8B4A1C', boxShadow: `0 0 0 2px ${broken ? '#FF4B4B' : '#F2EBD9'}`, backgroundImage: broken ? 'repeating-linear-gradient(45deg, #FF4B4B 0 3px, transparent 3px 8px)' : undefined }} />;
           })}
         </div>
       </div>
@@ -203,7 +241,7 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
   );
 
   const legend = (
-    <div aria-hidden style={{ position: 'absolute', left: W - 262, top: 396, zIndex: 5, display: 'flex', gap: 10, alignItems: 'center' }}>
+    <div aria-hidden style={{ position: 'absolute', ...(g.legend.x < 0 ? { left: 0, right: 0, justifyContent: 'center' } : { left: g.legend.x }), top: g.legend.y, zIndex: 5, display: 'flex', gap: 10, alignItems: 'center' }}>
       {signalsRules.LANTERNS.map((l) => (
         <span key={l} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <Pix rows={lanternRows} px={2} pal={{ H: '#A0A0A0', K: '#A0A0A0', L: BAND_COLOR[l], W: '#FFFFFF' }} />
@@ -216,12 +254,12 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
   /* ---------- my hand */
   const canPlay = v.phase === 'card' && m.myTurn;
   const n = v.hand.length;
-  const gap = CW + 12;
-  const hx0 = W / 2 - (n * gap - 12) / 2;
+  const gap = CW + g.hand.gap;
+  const hx0 = W / 2 - (n * gap - g.hand.gap) / 2;
   const hand = v.hand.map((c, i) => {
     const ok = canPlay && v.allowed.includes(c);
     return (
-      <NumCard key={`h${c}`} code={c} w={CW} x={hx0 + i * gap} y={H - CH - 20} z={20} onClick={canPlay ? () => m.act({ card: c }) : undefined}
+      <NumCard key={`h${c}`} code={c} w={CW} x={hx0 + i * gap} y={H - CH - g.hand.bottom} z={20} onClick={canPlay ? () => m.act({ card: c }) : undefined}
         disabled={!ok} dim={canPlay && !ok} label={String(signalsRules.valOf(c))} from={{ dx: 0, dy: 80 }} />
     );
   });
@@ -252,11 +290,11 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
   const detail = res ? (res.coopWin ? t('sg.win', { v: v.successes, d: v.damage }) : t('sg.lose', { v: v.successes })) : '';
 
   return (
-    <>
+    <div className={g.tall ? 'table--portrait' : undefined} style={{ display: 'contents' }}>
       <Felt w={W} h={H} label="Quiet Signals" accent="var(--magenta)">
         {centre}
         {others.map((s, i) => block(s, spots[i][0], spots[i][1]))}
-        {block(v.me, W / 2, 336)}
+        {block(v.me, W / 2, g.me.y)}
         {tracks}
         {legend}
         {hand}
@@ -266,6 +304,6 @@ export function SignalsTable({ m }: { m: MatchCtl<SignalsView, SignalsAction> })
         <p role="status" className="status">{status}</p>
         {buttons}
       </div>
-    </>
+    </div>
   );
 }

@@ -278,6 +278,14 @@ input.term, select.term { font-family: var(--term); font-size: 26px; height: 44p
   .page--game .statusbar > div > input[type='range'], .page--game .game-actions > input[type='range'] { width: 100% !important; min-height: 32px; }
   .page--game .statusbar > div > input.term, .page--game .game-actions > input.term { grid-column: auto; width: 100% !important; }
   .page--game .act-sep { display: none; }
+  /* Betting (Hold'em, Omaha): Fold · Call · Raise on one row, the amount presets in a slim row, the slider under
+     them; the number box goes (the slider and presets set the amount). Keeps the table big on your turn. */
+  .page--game .game-actions.act-compact { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .page--game .game-actions.act-compact > .btn.act-main { grid-column: span 4; order: 1; }
+  .page--game .game-actions.act-compact:not(:has(.btn--fill)) > .btn.act-main { grid-column: span 6; }
+  .page--game .game-actions.act-compact > .btn.act-quick { grid-column: span 3; order: 2; min-height: 36px !important; }
+  .page--game .game-actions.act-compact > input[type='range'] { order: 3; min-height: 24px; }
+  .page--game .game-actions.act-compact > .act-amount { display: none; }
 }
 /* Phones: the 3.5% scanline overlay is invisible at 3x density but costs a full-screen blended layer on every frame. */
 @media (pointer: coarse) and (max-width: 900px) {

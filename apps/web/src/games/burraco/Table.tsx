@@ -10,18 +10,94 @@ import { frenchDeck, type DeckInfo } from '../../cards/decks';
 import { Card, aspect } from '../../ui/Card';
 import { Felt, ResultOverlay } from '../../ui/Chrome';
 import { sfx } from '../../lib/sfx';
-import { ActBtn, CardTxt, FeltPanel, OppSeat, RummyHand, StockPile, cardName, repName, useSelection, useSort } from '../rummy/ui';
+import {
+  ActBtn, CardTxt, FeltPanel, OppSeat, RummyHand, StockPile, cardName, pickHandRows, repName, stadiumHandLayouts, useSelection, useSort,
+} from '../rummy/ui';
+import { useTallStage } from '../../ui/tableScale';
 import './strings';
 
-const W = 1120, H = 700;
-const CW = 64;
 type Meld = rummyRules.Meld;
 type T = (k: string, v?: Record<string, string | number>) => string;
+
+/* ------------------------------------------------------------------ geometry
+ * Two stages: the wide one for desktops and landscape phones, a tall stadium for portrait phones (the arcade
+ * mobile design): opponents across the top end (partner on top with four), stock and the spread discard pile below
+ * them, melds in the middle, my row with the pozzetti, hand in rows at the bottom.
+ */
+
+interface Pt { x: number; y: number }
+interface Box { x: number; y: number; w: number; h: number }
+interface Geo {
+  tall: boolean; W: number; H: number; CW: number;
+  opp: (k: number, count: number) => Pt;
+  oppCompact: (count: number) => boolean;
+  /** Pile block top, given the opponent count. */
+  pileY: (count: number) => number;
+  stock: (pileY: number) => Pt;
+  info: (pileY: number) => Pt;
+  /** The spread discard pile: first card at x0, cards w wide, wrapping into up to `rows` rows `rowStep` apart. */
+  pz: (pileY: number) => { x0: number; x1: number; y: number; w: number; rows: number; rowStep: number; minStep: number };
+  pzLabel: (pileY: number) => Pt;
+  melds: (pileY: number, bottom: number) => Box;
+  labelW: number;
+  meY: (handTop: number) => number;
+  meX: number;
+}
+
+const WIDE: Geo = {
+  tall: false, W: 1120, H: 700, CW: 64,
+  opp: (k, count) => ({ x: count === 1 ? 560 : count === 2 ? [340, 780][k] : [270, 560, 850][k], y: 20 }),
+  oppCompact: () => false,
+  pileY: () => 116,
+  stock: () => ({ x: 64, y: 290 }),
+  info: () => ({ x: 52, y: 226 }),
+  pz: (y) => ({ x0: 186, x1: 1050, y, w: 44, rows: 1, rowStep: 0, minStep: 0 }),
+  pzLabel: (y) => ({ x: 186 - 112, y: y + 18 }),
+  melds: () => ({ x: 186, y: 196, w: 900, h: 330 }),
+  labelW: 124,
+  meY: () => 600, meX: 64,
+};
+
+/** Tall stage: two players, the opponent on top; three, side by side; four, partner on top and opponents either side. */
+const TALL_OPP: Record<number, Pt[]> = {
+  1: [{ x: 220, y: 20 }],
+  2: [{ x: 125, y: 40 }, { x: 315, y: 40 }],
+  3: [{ x: 78, y: 112 }, { x: 220, y: 18 }, { x: 362, y: 112 }],
+};
+const TALL_PILE_Y: Record<number, number> = { 1: 116, 2: 156, 3: 218 };
+const TALL: Geo = {
+  tall: true, W: 440, H: 820, CW: 56,
+  opp: (k, count) => (TALL_OPP[count] ?? TALL_OPP[3])[k],
+  oppCompact: (count) => count > 1,
+  pileY: (count) => TALL_PILE_Y[count] ?? 218,
+  stock: (y) => ({ x: 26, y: y + 12 }),
+  info: (y) => ({ x: 410, y }),
+  pz: (y) => ({ x0: 104, x1: 412, y: y + 28, w: 44, rows: 2, rowStep: 30, minStep: 20 }),
+  pzLabel: (y) => ({ x: 104, y }),
+  melds: (y, bottom) => { const top = y + 130; return { x: 14, y: top, w: 412, h: bottom - top }; },
+  labelW: 92,
+  meY: (handTop) => handTop - 44, meX: 24,
+};
+const HAND_CW = { wide: 64, tall: 56 };
+
+/** Spread pile positions: one row, or up to `rows` rows when the cards would sit closer than `minStep`. */
+function pzLayout(n: number, p: ReturnType<Geo['pz']>) {
+  const span = p.x1 - p.x0 - p.w;
+  let perRow = n;
+  for (let r = 1; r <= p.rows; r++) {
+    perRow = Math.ceil(n / r);
+    if (perRow <= 1 || span / (perRow - 1) >= p.minStep) break;
+  }
+  const step = perRow > 1 ? Math.min(32, span / (perRow - 1)) : 0;
+  return (i: number) => ({ x: Math.round(p.x0 + (i % perRow) * step), y: p.y + Math.floor(i / perRow) * p.rowStep });
+}
 
 export function BurracoTable({ m }: { m: MatchCtl<BurView, BurAction> }) {
   const { t } = useI18n();
   const deck = frenchDeck();
   const v = m.view;
+  const g = useTallStage(WIDE, TALL) ? TALL : WIDE;
+  const { W, H, CW } = g;
   const sort = useSort();
   const prev = useRef<BurView | null>(null);
 
@@ -58,7 +134,7 @@ export function BurracoTable({ m }: { m: MatchCtl<BurView, BurAction> }) {
 
   if (!v) return null;
   const ar = aspect(deck, 'french');
-  const CH = Math.round(CW * ar);
+  const HCW = g.tall ? HAND_CW.tall : HAND_CW.wide, HCH = Math.round(HCW * ar);
   const teams = v.teams;
   const name = (s: number) => (s === me ? t('common.you') : v.names[s]);
   const others = Array.from({ length: n - 1 }, (_, k) => (me + 1 + k) % n);
@@ -166,66 +242,98 @@ export function BurracoTable({ m }: { m: MatchCtl<BurView, BurAction> }) {
     : !pozTaken ? t('bur.pozYours') : !hasBur ? t('bur.needBur') : '';
 
   // ---- positions
-  const oppX = (k: number) => (others.length === 1 ? W / 2 : others.length === 2 ? [340, W - 340][k] : [270, W / 2, W - 270][k]);
-  const pz = { x0: 186, x1: 1050, y: 116, w: 44 };
-  const pzStep = pile.length > 1 ? Math.min(32, (pz.x1 - pz.x0 - pz.w) / (pile.length - 1)) : 0;
-  const pzW = 34, pzH = Math.round(pzW * ar);
+  const oc = others.length;
+  const pileY = g.pileY(oc);
+  const pz = g.pz(pileY);
+  const pzAt = pzLayout(pile.length, pz);
+  const pzLab = g.pzLabel(pileY);
+  const stock = g.stock(pileY);
+  const info = g.info(pileY);
+  const pzW = g.tall ? 24 : 34, pzH = Math.round(pzW * ar);
+  const handRows = g.tall ? pickHandRows(shown.length, HCW, stadiumHandLayouts(W, H, HCH), 30) : undefined;
+  const handTop = handRows ? handRows[0].y : H - HCH - 20;
+  const meY = g.meY(handTop);
+  const meldBox = g.melds(pileY, meY - 8);
+  const pozCards = (
+    <>
+      {Array.from({ length: v.pozzettiLeft }, (_, i) => (
+        <Card key={`p${i}`} code={null} deck={deck} family="french" w={pzW} x={i * (pzW + (g.tall ? 5 : 8))} y={0} z={i} label={i === 0 ? t('bur.pozzetti') : undefined} />
+      ))}
+      {v.pozzettiLeft === 0 && <div className="slot" style={{ position: 'absolute', left: 0, top: 0, width: pzW, height: pzH }} />}
+    </>
+  );
 
   return (
-    <>
+    <div className={g.tall ? 'table--portrait' : undefined} style={{ display: 'contents' }}>
       <Felt w={W} h={H} label="Burraco">
         {others.map((s, k) => {
           const st = teamOf(n, s);
           const ally = st === myTeam;
+          const p = g.opp(k, oc);
           return (
-            <OppSeat key={s} x={oppX(k)} y={20} name={v.names[s]} active={v.turn === s && v.phase === 'play'} count={v.handCounts[s]} deck={deck}
+            <OppSeat key={s} x={p.x} y={p.y} name={v.names[s]} active={v.turn === s && v.phase === 'play'} count={v.handCounts[s]} deck={deck} compact={g.oppCompact(oc)}
               sub={<>{v.handCounts[s]}{ally ? <span style={{ color: 'var(--cyan)' }}> · {t('bur.partner')}</span> : null}{v.pozBy[st] === s ? <span className="yellow"> · {t('bur.pozTaken')}</span> : null}</>} />
           );
         })}
 
-        <span className="tag" style={{ position: 'absolute', left: pz.x0 - 112, top: pz.y + 18, fontSize: 20, color: '#9CFFB5', background: 'transparent' }}>{t('bur.pile')}</span>
+        <span className="tag" style={{ position: 'absolute', left: pzLab.x, top: pzLab.y, fontSize: 20, color: '#9CFFB5', background: 'transparent' }}>{t('bur.pile')}</span>
         {pile.length === 0 && <div className="slot" style={{ position: 'absolute', left: pz.x0, top: pz.y, width: pz.w, height: Math.round(pz.w * ar) }} />}
         {pile.map((c, i) => (
-          <Card key={c} code={c} deck={deck} family="french" w={pz.w} x={Math.round(pz.x0 + i * pzStep)} y={pz.y} z={10 + i}
+          <Card key={c} code={c} deck={deck} family="french" w={pz.w} x={pzAt(i).x} y={pzAt(i).y} z={10 + i}
             onClick={drawStep ? () => act({ t: 'pick' }) : undefined} label={`${t('bur.pile')}: ${cardName(c, t)}`}
             style={drawStep ? { boxShadow: '0 0 0 2px #000, 0 0 0 4px var(--cyan)' } : undefined}
             from={i === pile.length - 1 && v.lastAct?.t === 'discard' ? { dx: 0, dy: v.lastAct.seat === me ? 420 : -60 } : undefined} />
         ))}
 
-        <StockPile x={64} y={290} cw={CW} count={v.stockCount} deck={deck} label={t('rummy.stock', { n: v.stockCount })}
+        <StockPile x={stock.x} y={stock.y} cw={CW} count={v.stockCount} deck={deck} label={t('rummy.stock', { n: v.stockCount })}
           onClick={drawStep ? () => act({ t: 'draw' }) : undefined} />
-        <div style={{ position: 'absolute', left: 52, top: 226, fontSize: 18, color: 'var(--grey)', lineHeight: 1.1, zIndex: 3 }}>
-          {t('bur.handN', { n: v.handNo })}<br />{t('bur.target', { n: v.target })}
-        </div>
-
-        {/* pozzetti still on the table, then who took theirs */}
-        <div style={{ position: 'absolute', left: 30, top: 432, width: 140, zIndex: 3 }}>
-          <div style={{ position: 'relative', height: pzH + 4 }}>
-            {Array.from({ length: v.pozzettiLeft }, (_, i) => (
-              <Card key={`p${i}`} code={null} deck={deck} family="french" w={pzW} x={i * (pzW + 8)} y={0} z={i} label={i === 0 ? t('bur.pozzetti') : undefined} />
-            ))}
-            {v.pozzettiLeft === 0 && <div className="slot" style={{ position: 'absolute', left: 0, top: 0, width: pzW, height: pzH }} />}
+        {g.tall ? (
+          <div style={{ position: 'absolute', right: g.W - info.x, top: info.y, fontSize: 17, lineHeight: '24px', color: 'var(--grey)', zIndex: 3, whiteSpace: 'nowrap' }}>
+            {t('bur.handN', { n: v.handNo })} · {t('bur.target', { n: v.target })}
           </div>
-          <div style={{ fontSize: 18, color: '#9CFFB5', lineHeight: 1.1, marginTop: 4 }}>
-            {t('bur.pozzetti')}
-            {order.map((ti) => (
-              <div key={ti} style={{ color: v.pozTaken[ti] ? 'var(--yellow)' : 'var(--grey)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {v.pozTaken[ti] ? '✓' : '·'} {sideName(ti)}
+        ) : (
+          <div style={{ position: 'absolute', left: info.x, top: info.y, fontSize: 18, color: 'var(--grey)', lineHeight: 1.1, zIndex: 3 }}>
+            {t('bur.handN', { n: v.handNo })}<br />{t('bur.target', { n: v.target })}
+          </div>
+        )}
+
+        {/* pozzetti still on the table, then who took theirs: a column on the left (wide), on my row's right (tall) */}
+        {g.tall ? (
+          <div style={{ position: 'absolute', right: 24, top: meY - 2, zIndex: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ position: 'relative', width: Math.max(1, v.pozzettiLeft) * (pzW + 5) - 5, height: pzH }}>{pozCards}</div>
+            <div style={{ fontSize: 17, lineHeight: 1.05, color: '#9CFFB5', whiteSpace: 'nowrap' }}>
+              {t('bur.pozzetti')}
+              <div>
+                {order.map((ti, i) => (
+                  <span key={ti} style={{ color: v.pozTaken[ti] ? 'var(--yellow)' : 'var(--grey)', marginLeft: i ? 10 : 0 }}>{v.pozTaken[ti] ? '✓' : '·'} {sideName(ti)}</span>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div style={{ position: 'absolute', left: 30, top: 432, width: 140, zIndex: 3 }}>
+            <div style={{ position: 'relative', height: pzH + 4 }}>{pozCards}</div>
+            <div style={{ fontSize: 18, color: '#9CFFB5', lineHeight: 1.1, marginTop: 4 }}>
+              {t('bur.pozzetti')}
+              {order.map((ti) => (
+                <div key={ti} style={{ color: v.pozTaken[ti] ? 'var(--yellow)' : 'var(--grey)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {v.pozTaken[ti] ? '✓' : '·'} {sideName(ti)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-        <BurMelds groups={groups} box={{ x: 186, y: 196, w: 900, h: 330 }} deck={deck} t={t} target={target} onPick={onMeldPick} labelW={124} empty={t('rummy.noMelds')} />
+        <BurMelds groups={groups} box={meldBox} deck={deck} t={t} target={target} onPick={onMeldPick} labelW={g.labelW} empty={t('rummy.noMelds')} />
 
-        <div style={{ position: 'absolute', left: 64, top: 600, zIndex: 8, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+        <div style={{ position: 'absolute', left: g.meX, top: meY, zIndex: 8, display: 'flex', flexDirection: g.tall ? 'row' : 'column', gap: g.tall ? 10 : 4, alignItems: g.tall ? 'center' : 'flex-start' }}>
           <span className={`tag ${myTurn ? 'tag--turn' : ''}`}>{myTurn ? '▶ ' : ''}{t('common.you')}</span>
-          <span style={{ fontSize: 20, color: canClose ? 'var(--yellow)' : '#9CFFB5', maxWidth: 140 }}>{canClose ? t('bur.canClose') : pozTaken ? t('bur.pozDone') : ''}</span>
+          <span style={{ fontSize: g.tall ? 18 : 20, color: canClose ? 'var(--yellow)' : '#9CFFB5', maxWidth: g.tall ? 130 : 140, lineHeight: g.tall ? 1 : undefined }}>{canClose ? t('bur.canClose') : pozTaken ? t('bur.pozDone') : ''}</span>
         </div>
         <RummyHand cards={shown} selected={sel} onToggle={myTurn ? (c) => { selection.toggle(c); sfx('move'); } : undefined} deck={deck}
-          x0={210} x1={1000} y={H - CH - 20} cw={CW} label={(c) => cardName(c, t)} fresh={fresh} />
+          x0={210} x1={1000} y={handTop} cw={HCW} rows={handRows} label={(c) => cardName(c, t)} fresh={fresh} />
 
-        {v.phase === 'handEnd' && v.last && <HandEnd v={v} order={order} sideName={sideName} title={endTitle(v, name, t)} />}
+        {v.phase === 'handEnd' && v.last && <HandEnd v={v} order={order} sideName={sideName} title={endTitle(v, name, t)} compact={g.tall} />}
         {res && <ResultOverlay outcome={outcome} detail={detail} onAgain={m.again} />}
       </Felt>
       <div className="statusbar">
@@ -235,7 +343,7 @@ export function BurracoTable({ m }: { m: MatchCtl<BurView, BurAction> }) {
           {btns}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -332,7 +440,7 @@ function BurMelds(p: {
 
 /* ----------------------------------------------------------------- end of hand */
 
-function HandEnd({ v, order, sideName, title }: { v: BurView; order: number[]; sideName: (ti: number) => string; title: string }) {
+function HandEnd({ v, order, sideName, title, compact }: { v: BurView; order: number[]; sideName: (ti: number) => string; title: string; compact: boolean }) {
   const { t } = useI18n();
   const L = v.last!;
   const rows: [string, (ti: number) => string | number][] = [
@@ -351,8 +459,8 @@ function HandEnd({ v, order, sideName, title }: { v: BurView; order: number[]; s
   ];
   return (
     <FeltPanel w={order.length > 2 ? 720 : 620}>
-      <h2 className="pix yellow" style={{ fontSize: 14, lineHeight: 1.4 }}>{title}</h2>
-      <table style={{ borderCollapse: 'collapse', fontSize: 22, width: '100%' }}>
+      <h2 className="pix yellow" style={{ fontSize: compact ? 12 : 14, lineHeight: 1.4 }}>{title}</h2>
+      <table style={{ borderCollapse: 'collapse', fontSize: compact ? 17 : 22, width: '100%' }}>
         <thead>
           <tr>
             <th />
