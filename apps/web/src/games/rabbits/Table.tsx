@@ -66,6 +66,8 @@ const TALL: typeof WIDE = {
 };
 
 const SPIN_MS = 480;
+/** A taken tile hops from its burrow (or the robbed stack) onto the taker's stack. */
+const FLY_MS = 360;
 
 type Claim = rabbitsRules.Claim;
 
@@ -79,6 +81,9 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   const [hover, setHover] = useState<number | null>(null);
   /** Board as it was before a busting roll, shown until the dice stop tumbling. */
   const [frozen, setFrozen] = useState<Pick<RabbitsView, 'grill' | 'dead' | 'stacks' | 'scores'> | null>(null);
+  /** Seat whose panel is raised above the board while a taken tile flies into it. */
+  const [lift, setLift] = useState<number | null>(null);
+  const root = useRef<HTMLDivElement>(null);
 
   const name = (seat: number) => (v && seat === v.me ? t('common.you') : v?.names[seat] ?? '');
   const tileLabel = (n: number) => { const s = rabbitsRules.tileRabbits(n); return s === 1 ? t('rb.tile.one', { n }) : t('rb.tile', { n, s }); };
@@ -111,9 +116,34 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
     if (v.kept.length > p.kept.length && v.phase !== 'end') sfx('play');
     if (v.phase === 'end' && p.phase !== 'end' && v.last) {
       if (v.last.kind === 'bust') sfx('back');
-      else sfx(v.last.from !== null ? 'chip' : 'select');
+      else {
+        sfx(v.last.from !== null ? 'chip' : 'select');
+        return flyTile(v.last.seat, v.last.from === null ? `[data-rb-slot="${v.last.tile}"]` : `[data-rb-stack="${v.last.from}"]`);
+      }
     }
   }, [m.tick, v]);
+
+  /**
+   * FLIP: the tile is already on top of the taker's stack; start it where it was taken from (burrow slot or the
+   * robbed stack, both still in the DOM) and let it hop home. Measured, so it works on either stage and any scale.
+   */
+  function flyTile(seat: number, fromSel: string) {
+    const r = root.current;
+    const box = r?.querySelector<HTMLElement>(`[data-rb-stack="${seat}"]`);
+    const el = box?.lastElementChild as HTMLElement | null | undefined;
+    const src = r?.querySelector<HTMLElement>(fromSel);
+    if (!el || !src || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const a = src.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const k = b.width / el.offsetWidth || 1; // stage scale
+    const dx = (a.left - b.left) / k, dy = (a.top - b.top) / k, s = a.width / b.width;
+    setLift(seat);
+    const anim = el.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }],
+      { duration: FLY_MS, easing: 'steps(9, end)' },
+    );
+    anim.onfinish = () => setLift(null);
+    return () => { anim.cancel(); setLift(null); };
+  }
 
   useEffect(() => { setHover(null); }, [m.tick]);
 
@@ -129,7 +159,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   const grill = rabbitsRules.TILES.map((n, i) => {
     const { x, y } = g.grill(i);
     const up = board.grill.includes(n), down = board.dead.includes(n);
-    if (!up && !down) return <div key={`s${n}`} className="slot" style={{ position: 'absolute', left: x, top: y, width: g.tileW, height: g.tileH, opacity: 0.35 }} />;
+    if (!up && !down) return <div key={`s${n}`} data-rb-slot={n} className="slot" style={{ position: 'absolute', left: x, top: y, width: g.tileW, height: g.tileH, opacity: 0.35 }} />;
     const hot = !!(up && grillClaim && grillClaim.tile === n && myTurn);
     return (
       <Tile key={`g${n}${down ? 'd' : ''}`} n={n} w={g.tileW} x={x} y={y} z={3} down={down} hot={hot}
@@ -198,20 +228,18 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
     const narrow = g.tall && PW < 120;
     const tw = g.tall ? (narrow ? 30 : 36) : 44, th = Math.round(tw * (86 / TW));
     const count = <span className="muted" style={{ fontSize: g.tall ? 16 : 18, lineHeight: 1, ...(narrow ? { maxWidth: PW - 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : {}) }}>{st.length ? t(st.length === 1 ? 'rb.stack.one' : 'rb.stack', { n: st.length }) : t('rb.empty')}</span>;
-    const lastHere = v.last && v.last.kind === 'claim' && v.last.seat === seat && v.last.tile === top;
     return (
-      <div key={seat} style={{ position: 'absolute', left: x, top: y, width: PW, height: PH, zIndex: 5, background: 'rgba(0,0,0,0.55)',
+      <div key={seat} style={{ position: 'absolute', left: x, top: y, width: PW, height: PH, zIndex: lift === seat ? 25 : 5, background: 'rgba(0,0,0,0.55)',
         boxShadow: `0 0 0 2px ${seat === v.me ? 'var(--yellow)' : '#000'}`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: narrow ? 2 : 6, padding: '6px 4px' }}>
         <span className={`tag ${active ? 'tag--turn' : ''}`} style={{ maxWidth: PW - 8, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: g.tall ? 18 : 20 }}>
           {active ? '▶ ' : ''}{name(seat)}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: g.tall ? 8 : 10 }}>
-          <div style={{ position: 'relative', width: tw, height: th }}>
+          <div data-rb-stack={seat} style={{ position: 'relative', width: tw, height: th }}>
             {st.length > 1 && <Tile n={st[st.length - 2]} w={tw} x={3} y={-3} z={1} />}
             {top !== null
               ? <Tile key={`top${top}`} n={top} w={tw} x={0} y={0} z={2} hot={!!steal && myTurn} onClick={steal ? claimable(steal) : undefined}
-                  label={steal ? t('rb.steal', { n: top, name: name(seat) }) : tileLabel(top)}
-                  from={lastHere ? { dx: 0, dy: -200 } : undefined} />
+                  label={steal ? t('rb.steal', { n: top, name: name(seat) }) : tileLabel(top)} />
               : <div className="slot" style={{ position: 'absolute', inset: 0, opacity: 0.4 }} />}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
@@ -241,10 +269,11 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
     return parts.join(' · ');
   };
   let status: string;
-  if (v.phase === 'end') status = spinning ? t('rb.st.rolling', { name: name(v.turn) }) : ev();
+  const rolling = v.turn === v.me ? t('rb.st.youRolling') : t('rb.st.rolling', { name: name(v.turn) });
+  if (v.phase === 'end') status = spinning ? rolling : ev();
   else if (v.phase === 'over') status = ev();
   else if (myTurn) status = v.rolled ? t('rb.st.keep') : !v.kept.length ? t('rb.st.roll') : v.canRoll ? t('rb.st.decide') : t('rb.st.mustTake');
-  else status = t('rb.st.rolling', { name: name(v.turn) });
+  else status = rolling;
 
   const res = m.result;
   const outcome: 'win' | 'loss' | 'draw' = !res ? 'draw' : res.winners.length !== 1 ? (res.winners.includes(v.me) || !res.winners.length ? 'draw' : 'loss') : res.winners[0] === v.me ? 'win' : 'loss';
@@ -260,7 +289,7 @@ export function RabbitsTable({ m }: { m: MatchCtl<RabbitsView, RabbitsAction> })
   );
 
   return (
-    <div className={g.tall ? 'table--rect table--portrait' : undefined} style={{ display: 'contents' }}>
+    <div ref={root} className={g.tall ? 'table--rect table--portrait' : undefined} style={{ display: 'contents' }}>
       <Felt w={W} h={H} label="Rabbits" accent="var(--yellow)">
         <span className="pix" style={{ position: 'absolute', left: 0, right: 0, top: g.grillY - 22, textAlign: 'center', fontSize: g.tall ? 10 : 9, color: '#9CFFB5', zIndex: 4 }}>{t('rb.middle')}</span>
         {grill}
