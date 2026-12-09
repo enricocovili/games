@@ -48,6 +48,40 @@ export function Select() {
   };
   const start = () => { if (startRef.current) { sfx('select'); startRef.current.click(); } };
 
+  // Keys of the game list. Returns true when the key was used.
+  const listKey = (k: string, mod: boolean) => {
+    if (mod) return false;
+    if (k === 'ArrowDown') move(1);
+    else if (k === 'ArrowUp') move(-1);
+    else if (k === 'Home') move(-999);
+    else if (k === 'End') move(999);
+    else if (k === 'Enter') start();
+    else if (k === 'Backspace') { setQ((s) => s.slice(0, -1)); setSel(0); sfx('type'); }
+    else if (k.length === 1 && /[a-z0-9 ]/i.test(k)) { setQ((s) => s + k); setSel(0); sfx('type'); }
+    else return false;
+    return true;
+  };
+  const listKeyRef = useRef(listKey);
+  listKeyRef.current = listKey;
+
+  // The list also answers when nothing has focus (fresh page load, after a click on empty space)
+  // or a control that has no use for arrows (▲/▼, START, toggles) does: the help line promises it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || el.closest('input, textarea, select'))) return;
+      const idle = !el || el === document.body || el === document.documentElement;
+      const arrow = ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key);
+      if (!arrow && !idle) return; // Enter, Space and letters keep their meaning on focused controls
+      if (!listKeyRef.current(e.key, e.ctrlKey || e.metaKey || e.altKey)) return;
+      e.preventDefault();
+      if (arrow) (viewRef.current?.querySelector('[aria-current="true"]') as HTMLElement | null)?.focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // keep focus on the highlighted row when navigating with the keyboard
   useEffect(() => {
     const v = viewRef.current;
@@ -105,16 +139,7 @@ export function Select() {
               last.current = now;
               move(e.deltaY > 0 ? 1 : -1);
             }}
-            onKeyDown={(e) => {
-              const k = e.key;
-              if (k === 'ArrowDown') { e.preventDefault(); move(1); }
-              else if (k === 'ArrowUp') { e.preventDefault(); move(-1); }
-              else if (k === 'Home') { e.preventDefault(); move(-999); }
-              else if (k === 'End') { e.preventDefault(); move(999); }
-              else if (k === 'Enter') { e.preventDefault(); start(); }
-              else if (k === 'Backspace') { e.preventDefault(); setQ((s) => s.slice(0, -1)); setSel(0); sfx('type'); }
-              else if (k.length === 1 && /[a-z0-9 ]/i.test(k) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setQ((s) => s + k); setSel(0); sfx('type'); }
-            }}>
+            onKeyDown={(e) => { if (listKey(e.key, e.ctrlKey || e.metaKey || e.altKey)) e.preventDefault(); }}>
             <div style={{ position: 'absolute', left: 0, right: 0, top: 0, transform: `translateY(${offset}px)`, transition: 'transform 160ms steps(4, end)' }}>
               {rows.map((r, i) => {
                 if (r.header) {

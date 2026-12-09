@@ -5,10 +5,16 @@ test('menu: keyboard navigation, search and start', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Select game' })).toBeVisible();
   const current = page.locator('[aria-current="true"]');
   await expect(current).toContainText('Briscola');
-  await current.focus();
+  // no click or focus first: the arrows work as soon as the page opens
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('[aria-current="true"]')).toContainText('Scopa');
   await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[aria-current="true"]')).toContainText('Briscola');
+  // and after using the on-screen ▼ button
+  await page.getByRole('button', { name: 'Next game' }).click();
+  await expect(page.locator('[aria-current="true"]')).toContainText('Scopa');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[aria-current="true"]')).toContainText('Briscola');
   await page.getByLabel('Search').fill('poker');
   await expect(page.locator('[aria-current="true"]')).toContainText('Hold');
   await page.getByLabel('Search').fill('zzzz');
