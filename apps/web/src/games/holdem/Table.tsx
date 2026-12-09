@@ -332,7 +332,7 @@ export function PokerTable({ m, holeCards = 2, title = 'Texas Hold’em', handLa
           </button>
           {legal.canRaise && (
             <>
-              <span aria-hidden="true" style={{ width: 2, height: 28, background: '#333', margin: '0 4px' }} />
+              <span aria-hidden="true" className="act-sep" style={{ width: 2, height: 28, background: '#333', margin: '0 4px' }} />
               {legal.minTo < legal.maxTo && quick.map((q, qi) => (
                 <button key={q.key} type="button" className={`btn ${amount === q.to && quick.findIndex((o) => o.to === amount) === qi ? 'btn--sel' : ''}`} style={{ fontSize: 10, minHeight: 36, padding: '0 10px' }}
                   onClick={() => { setAmount(q.to); sfx('move'); }}>

@@ -39,3 +39,25 @@ test('rules and credits pages render', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Card images' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Carte .* al completo|Asso/ }).first()).toBeVisible();
 });
+
+test('menu on a phone: swipe through the list, start from the bottom bar', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const bar = page.getByRole('navigation', { name: 'Menu controls' });
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next game' })).toHaveCount(1); // the list's own ▲/▼ give way to the bar
+  // swipe up on the list: the selection walks down
+  const box = (await page.locator('.menu__view').boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 4; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 20 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('[aria-current="true"]')).toContainText('Tressette');
+  await bar.getByRole('button', { name: 'Previous game' }).click();
+  await expect(page.locator('[aria-current="true"]')).toContainText('Scopa');
+  await bar.getByRole('link', { name: /Start/ }).click();
+  await expect(page).toHaveURL(/\/play\/scopa$/);
+  await ctx.close();
+});

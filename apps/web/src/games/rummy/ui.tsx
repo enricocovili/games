@@ -209,7 +209,7 @@ export function ActBtn({ children, onClick, disabled, fill, color, title }: { ch
   return (
     <button type="button" className={`btn ${fill ? 'btn--fill' : ''}`} onClick={onClick} disabled={disabled} title={title}
       style={color ? ({ ['--c' as string]: color } as CSSProperties) : undefined}>
-      {children}
+      <span>{children}</span>{/* one flex item, so a label that wraps on phones flows as one line of text */}
     </button>
   );
 }

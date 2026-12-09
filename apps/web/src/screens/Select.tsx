@@ -6,7 +6,7 @@ import { prefetchGame } from '../games';
 import { sfx } from '../lib/sfx';
 import { LangToggle, SoundToggle } from '../ui/Chrome';
 
-const ROW = 48, VIEW = 480;
+const ROW = 48, VIEW = 480; // VIEW: the list's height on desktop; phones measure it
 
 type Row = { header: true; label: string } | { header: false; g: CatalogueGame; gi: number };
 
@@ -18,6 +18,16 @@ export function Select() {
   const viewRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLAnchorElement>(null);
   const last = useRef(0);
+  const touchY = useRef<number | null>(null);
+  const [vh, setVh] = useState(VIEW);
+  // On phones the list stretches to the height the screen leaves it: centre the selection in that.
+  useEffect(() => {
+    const v = viewRef.current;
+    if (!v) return;
+    const ro = new ResizeObserver(() => { if (v.clientHeight) setVh(v.clientHeight); });
+    ro.observe(v);
+    return () => ro.disconnect();
+  }, []);
 
   const { rows, games } = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -38,7 +48,8 @@ export function Select() {
   useEffect(() => { sessionStorage.setItem('games.sel', String(selIdx)); }, [selIdx]);
 
   const selRow = Math.max(0, rows.findIndex((r) => !r.header && r.gi === selIdx));
-  const offset = Math.round(VIEW / 2 - (selRow * ROW + ROW / 2));
+  // centre the selected row, but never scroll past the first or the last row
+  const offset = Math.max(Math.min(0, vh - rows.length * ROW - 8), Math.min(8, Math.round(vh / 2 - (selRow * ROW + ROW / 2))));
 
   const move = (dir: number) => {
     const n = games.length;
@@ -101,38 +112,48 @@ export function Select() {
   }, [cur, ready]);
 
   return (
-    <div style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 24px 40px', display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <h1 style={{ fontSize: 22, lineHeight: 1.4, color: 'var(--yellow)' }}>{t('menu.title')}</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+    <div className="menu">
+      <header className="menu__head">
+        <h1>{t('menu.title')}</h1>
+        <div className="menu__tools">
           <SoundToggle />
           <LangToggle />
-          <form style={{ display: 'flex', gap: 8 }} onSubmit={(e) => { e.preventDefault(); const c = code.trim().toUpperCase(); if (c) { sfx('select'); navigate(`/r/${c}`); } }}>
+          <form className="menu__join" onSubmit={(e) => { e.preventDefault(); const c = code.trim().toUpperCase(); if (c) { sfx('select'); navigate(`/r/${c}`); } }}>
             <label htmlFor="join-code" className="sr-only">{t('menu.join')}</label>
             <input id="join-code" className="term" value={code} onChange={(e) => setCode(e.target.value.replace(/[^a-z]/gi, '').slice(0, 5).toUpperCase())}
-              placeholder={t('menu.joinPh')} autoComplete="off" style={{ width: 120, color: 'var(--cyan)', borderColor: 'var(--cyan)' }} />
-            <button type="submit" className="btn" style={{ ['--c' as string]: 'var(--cyan)' } as CSSProperties}>{t('menu.join')}</button>
+              placeholder={t('menu.joinPh')} autoComplete="off" style={{ color: 'var(--cyan)', borderColor: 'var(--cyan)' }} />
+            <button type="submit" className="btn" style={{ ['--c' as string]: 'var(--cyan)' } as CSSProperties}>
+              <span className="wide-only">{t('menu.join')}</span><span className="narrow-only">{t('menu.joinShort')}</span>
+            </button>
           </form>
         </div>
       </header>
 
-      <form role="search" onSubmit={(e) => e.preventDefault()} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' }}>
-        <label htmlFor="arc-search" className="pix" style={{ fontSize: 12, color: 'var(--cyan)' }}>{t('menu.search')}</label>
-        <input id="arc-search" type="search" className="term" value={q} placeholder={t('menu.searchPh')} autoComplete="off" style={{ flex: '0 1 380px' }}
+      <form role="search" className="menu__search" onSubmit={(e) => e.preventDefault()}>
+        <label htmlFor="arc-search" className="pix">{t('menu.search')}</label>
+        <input id="arc-search" type="search" className="term" value={q} placeholder={t('menu.searchPh')} autoComplete="off"
           onChange={(e) => { setQ(e.target.value); setSel(0); sfx('type'); }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
             else if (e.key === 'Enter') { e.preventDefault(); start(); }
           }} />
-        <span role="status" className="muted">{t(games.length === 1 ? 'menu.count.one' : 'menu.count.many', { n: games.length })}</span>
+        <span role="status" className="muted menu__count">{t(games.length === 1 ? 'menu.count.one' : 'menu.count.many', { n: games.length })}</span>
       </form>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 40, alignItems: 'flex-start' }}>
-        <section aria-label="Games" className="frame" style={{ flex: '1 1 440px', minWidth: 0 }}>
-          <button type="button" className="btn" aria-label={t('menu.prev')} onClick={() => move(-1)}
-            style={{ display: 'flex', justifyContent: 'center', width: '100%', border: 0, borderBottom: '2px solid var(--line)', fontSize: 14 }}>▲</button>
-          <div ref={viewRef} style={{ position: 'relative', height: VIEW, overflow: 'hidden' }}
+      <div className="menu__main">
+        <section aria-label="Games" className="frame menu__list">
+          <button type="button" className="btn menu__arrow" aria-label={t('menu.prev')} onClick={() => move(-1)}
+            style={{ borderBottom: '2px solid var(--line)' }}>▲</button>
+          <div ref={viewRef} className="menu__view"
+            onTouchStart={(e) => { touchY.current = e.touches[0].clientY; }}
+            onTouchMove={(e) => {
+              if (touchY.current == null) return;
+              const dy = touchY.current - e.touches[0].clientY;
+              const steps = Math.trunc(dy / 36); // one row per 36px of swipe, finger up = further down the list
+              if (steps) { move(steps); touchY.current -= steps * 36; }
+            }}
+            onTouchEnd={() => { touchY.current = null; }}
             onWheel={(e) => {
               const now = Date.now();
               if (Math.abs(e.deltaY) < 4 || now - last.current < 90) return;
@@ -167,40 +188,57 @@ export function Select() {
             <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 40, background: 'linear-gradient(#000, rgba(0,0,0,0))', pointerEvents: 'none' }} />
             <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: 'linear-gradient(rgba(0,0,0,0), #000)', pointerEvents: 'none' }} />
           </div>
-          <button type="button" className="btn" aria-label={t('menu.next')} onClick={() => move(1)}
-            style={{ display: 'flex', justifyContent: 'center', width: '100%', border: 0, borderTop: '2px solid var(--line)', fontSize: 14 }}>▼</button>
+          <button type="button" className="btn menu__arrow" aria-label={t('menu.next')} onClick={() => move(1)}
+            style={{ borderTop: '2px solid var(--line)' }}>▼</button>
         </section>
 
         {cur && (
-          <section aria-label={gameName(cur, lang)} style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 20, paddingTop: 12 }}>
-            <div className="frame" style={{ width: 320, height: 224, ['--accent' as string]: 'var(--cyan)' } as CSSProperties}>
+          <section aria-label={gameName(cur, lang)} className="menu__prev">
+            <div className="frame menu__art" style={{ ['--accent' as string]: 'var(--cyan)' } as CSSProperties}>
               <svg width="320" height="224" viewBox="0 0 40 28" shapeRendering="crispEdges" role="img" aria-label={`Pixel art: ${gameName(cur, lang)}`} style={{ display: 'block' }}>
                 {thumb.map((p) => <path key={p.f} d={p.d} fill={p.f} />)}
               </svg>
             </div>
-            <h2 style={{ fontSize: 20, lineHeight: 1.4, color: 'var(--yellow)' }}>{gameName(cur, lang)}</h2>
-            <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 20px', fontSize: 26 }}>
+            <div className="menu__info">
+            <h2>{gameName(cur, lang)}</h2>
+            <dl>
               <dt className="muted">{t('menu.players')}</dt><dd style={{ margin: 0 }}>{cur.players}</dd>
               <dt className="muted">{t('menu.cards')}</dt><dd style={{ margin: 0 }}>{t(cur.deck)}</dd>
               <dt className="muted">{t('menu.time')}</dt><dd style={{ margin: 0 }}>{cur.minutes} min</dd>
             </dl>
+            </div>
             {ready ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+              <div className="menu__go">
                 <Link ref={startRef} to={`/play/${cur.id}`} className="btn btn--fill btn--big" onClick={() => sfx('coin')}>{t('menu.start')}</Link>
                 <Link to={`/r/new?game=${cur.id}`} className="btn" style={{ ['--c' as string]: 'var(--cyan)', minHeight: 48 } as CSSProperties} onClick={() => sfx('select')}>{t('menu.online')}</Link>
                 <Link to={`/rules/${cur.id}`}>{t('menu.rules')}</Link>
               </div>
             ) : (
-              <span className="pix" style={{ alignSelf: 'flex-start', fontSize: 14, lineHeight: 1, color: 'var(--grey)', border: '2px dashed var(--dim)', padding: '14px 18px' }}>{t('menu.soon')}</span>
+              <span className="pix menu__soon menu__go">{t('menu.soon')}</span>
             )}
           </section>
         )}
       </div>
 
-      <footer style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-        <p className="muted" style={{ margin: 0, fontSize: 22 }}>{t('menu.help')}</p>
-        <Link to="/credits" style={{ fontSize: 22 }}>{t('menu.credits')}</Link>
+      <footer className="menu__foot">
+        <p className="muted menu__help">{t('menu.help')}</p>
+        {cur && ready && <Link to={`/rules/${cur.id}`} className="narrow-only">{t('menu.rules')}</Link>}
+        <Link to="/credits">{t('menu.credits')}</Link>
       </footer>
+
+      {/* Phones: thumb-reach controls pinned under the list */}
+      <nav aria-label={t('menu.controls')} className="menu__bar">
+        <button type="button" className="btn" aria-label={t('menu.prev')} onClick={() => move(-1)}>▲</button>
+        <button type="button" className="btn" aria-label={t('menu.next')} onClick={() => move(1)}>▼</button>
+        {cur && ready ? (
+          <>
+            <Link to={`/play/${cur.id}`} className="btn btn--fill" onClick={() => sfx('coin')}><span aria-hidden="true" className="blink">▶</span>{t('menu.startShort')}</Link>
+            <Link to={`/r/new?game=${cur.id}`} className="btn" style={{ ['--c' as string]: 'var(--cyan)' } as CSSProperties} onClick={() => sfx('select')}>{t('menu.onlineShort')}</Link>
+          </>
+        ) : (
+          <span className="pix menu__soon">{t('menu.soon')}</span>
+        )}
+      </nav>
     </div>
   );
 }
