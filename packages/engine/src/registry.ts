@@ -15,6 +15,7 @@ import { setteemezzo } from './games/setteemezzo';
 import { tressette } from './games/tressette';
 import { omaha } from './games/omaha';
 import { burraco } from './games/burraco';
+import { impiccato } from './games/impiccato';
 
 export const registry = {
   scala40,
@@ -33,6 +34,7 @@ export const registry = {
   tressette,
   omaha,
   burraco,
+  impiccato,
 } satisfies Record<string, GameEngine>;
 
 export type GameId = keyof typeof registry;

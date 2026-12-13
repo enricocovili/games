@@ -15,6 +15,7 @@ export interface MatchCtl<V = any, A = any> {
   result: GameResult | null;
   /** New match with the same seats. */
   again: () => void;
+  canAgain?: boolean;
   online: boolean;
   error: string | null;
   /** Monotonic counter, bumps on every state change (for animations / sounds). */

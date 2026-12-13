@@ -36,7 +36,7 @@ export function Play({ id }: { id: string }) {
     <div className="page">
       <GameHeader title={title} italian={web.italian} rulesFor={id} />
       <section className="frame" style={{ ['--accent' as string]: 'var(--cyan)', padding: 28, maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 24 } as React.CSSProperties}>
-        <h2 className="pix yellow" style={{ fontSize: 16 }}>{t('setup.solo')}</h2>
+        <h2 className="pix yellow" style={{ fontSize: 16 }}>{t(web.defaultCount === 1 ? 'setup.local' : 'setup.solo')}</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
           <span className="pix" style={{ fontSize: 12, color: 'var(--cyan)', minWidth: 140 }}>{t('setup.players')}</span>
           <div role="radiogroup" aria-label={t('setup.players')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -71,7 +71,7 @@ function Running({ mod, italian, id, title, players, onQuit }: { mod: GameModule
   const others = players.slice(1).map((p) => p.name).join(', ');
   return (
     <div className="page page--game">
-      <GameHeader title={title} subtitle={t(engine.coop ? 'common.with' : 'common.vs', { names: others })} italian={italian} rulesFor={id}
+      <GameHeader title={title} subtitle={others ? t(engine.coop ? 'common.with' : 'common.vs', { names: others }) : undefined} italian={italian} rulesFor={id}
         extra={<button type="button" className="btn" onClick={() => { sfx('back'); onQuit(); }}>{t('common.newGame')}</button>} />
       <mod.Table m={m} />
       {m.error && <p className="muted" role="alert">{m.error}</p>}

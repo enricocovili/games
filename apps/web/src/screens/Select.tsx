@@ -35,7 +35,7 @@ export function Select() {
     const games: CatalogueGame[] = [];
     for (const c of CATEGORIES) {
       const list = GAMES.filter((g) => g.cat === c).filter((g) =>
-        !needle || `${g.name} ${g.nameIt ?? ''} ${t(g.deck)} ${g.players} ${t('cat.' + c)}`.toLowerCase().includes(needle));
+        !needle || `${g.name} ${g.nameIt ?? ''} ${g.deck ? t(g.deck) : ''} ${g.players} ${t('cat.' + c)}`.toLowerCase().includes(needle));
       if (!list.length) continue;
       rows.push({ header: true, label: t('cat.' + c) });
       list.forEach((g) => { rows.push({ header: false, g, gi: games.length }); games.push(g); });
@@ -203,7 +203,7 @@ export function Select() {
             <h2>{gameName(cur, lang)}</h2>
             <dl>
               <dt className="muted">{t('menu.players')}</dt><dd style={{ margin: 0 }}>{cur.players}</dd>
-              <dt className="muted">{t('menu.cards')}</dt><dd style={{ margin: 0 }}>{t(cur.deck)}</dd>
+              {cur.deck && <><dt className="muted">{t('menu.cards')}</dt><dd style={{ margin: 0 }}>{t(cur.deck)}</dd></>}
               <dt className="muted">{t('menu.time')}</dt><dd style={{ margin: 0 }}>{cur.minutes} min</dd>
             </dl>
             </div>

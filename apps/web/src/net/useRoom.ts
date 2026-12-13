@@ -103,6 +103,7 @@ export function useRoom(code: string, create?: { game: string; count?: number })
     act: (a) => { setError(null); send({ t: 'act', a }); },
     result: snap.result,
     again: () => send({ t: 'again' }),
+    canAgain: room.isHost,
     online: true,
     error: error && error !== 'notFound' ? error : null,
     tick,

@@ -1,5 +1,6 @@
 import { WEB_GAMES } from './games';
 import { PIG_PAL, PIG_ROWS } from './games/pigs/sprite';
+import { gallowsPixels } from './games/impiccato/art';
 
 type ThumbCard =
   | { k: 'it'; r: string; s: string }
@@ -11,13 +12,13 @@ export interface CatalogueGame {
   id: string;
   name: string;
   nameIt?: string;
-  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'dice' | 'race' | 'coop';
+  cat: 'italian' | 'rummy' | 'poker' | 'shedding' | 'dice' | 'race' | 'coop' | 'words';
   players: string;
-  deck: 'deck.it40' | 'deck.fr2' | 'deck.fr1' | 'deck.color' | 'deck.own' | 'deck.dice';
+  deck?: 'deck.it40' | 'deck.fr2' | 'deck.fr1' | 'deck.color' | 'deck.own' | 'deck.dice';
   minutes: number;
   thumb: ThumbCard[];
   chip?: boolean;
-  icon?: 'lighthouse' | 'signals' | 'dice' | 'pigs';
+  icon?: 'lighthouse' | 'signals' | 'dice' | 'pigs' | 'impiccato';
 }
 
 const it = (r: string, s: string): ThumbCard => ({ k: 'it', r, s });
@@ -26,7 +27,7 @@ const cm = (c: string, r: string): ThumbCard => ({ k: 'cm', c, r });
 const back: ThumbCard = { k: 'back' };
 const joker: ThumbCard = { k: 'fr', r: '', s: 'star', joker: true };
 
-export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'race', 'coop'] as const;
+export const CATEGORIES = ['italian', 'rummy', 'poker', 'shedding', 'dice', 'race', 'coop', 'words'] as const;
 
 export const GAMES: CatalogueGame[] = [
   { id: 'briscola', name: 'Briscola', cat: 'italian', players: '2–4', deck: 'deck.it40', minutes: 10, thumb: [it('1', 'coppe'), it('3', 'denari')] },
@@ -45,6 +46,7 @@ export const GAMES: CatalogueGame[] = [
   { id: 'pigs', name: 'Hopping Pigs', nameIt: 'Maiali salterini', cat: 'race', players: '2–6', deck: 'deck.own', minutes: 15, thumb: [], icon: 'pigs' },
   { id: 'lighthouse', name: 'Lighthouse', nameIt: 'Il Faro', cat: 'coop', players: '2–4', deck: 'deck.own', minutes: 20, thumb: [], icon: 'lighthouse' },
   { id: 'signals', name: 'Quiet Signals', nameIt: 'Segnali Silenziosi', cat: 'coop', players: '2–5', deck: 'deck.own', minutes: 25, thumb: [], icon: 'signals' },
+  { id: 'impiccato', name: 'Hangman', nameIt: 'Impiccato', cat: 'words', players: '1–4', minutes: 5, thumb: [], icon: 'impiccato' },
 ];
 
 export const isReady = (id: string) => id in WEB_GAMES;
@@ -89,7 +91,16 @@ function drawThumb(game: CatalogueGame): PixelPath[] {
   const IT: Record<string, string> = { denari: '#E0A800', coppe: '#D9262E', spade: '#1E6FD9', bastoni: '#1F9E4A' };
   const CM: Record<string, string> = { coral: '#E0532E', teal: '#0F9E88', violet: '#7B5CFF', ochre: '#C99A1E' };
 
-  if (game.icon === 'pigs') {
+  if (game.icon === 'impiccato') {
+    rect(0, 0, W, H, '#0B3D1E');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x * 3 + y * 5) % 11 === 0) put(x, y, '#14592E');
+    for (const [x, y, w, h, color] of gallowsPixels(4)) rect(x + 1, y + 2, w, h, color);
+    rect(25, 16, 14, 9, '#000000');
+    rect(26, 17, 5, 7, '#F2EBD9');
+    blit(F.A, 27, 18, '#111111');
+    rect(33, 17, 5, 7, '#14592E');
+    rect(34, 22, 3, 1, '#FFD400');
+  } else if (game.icon === 'pigs') {
     // grass, a dirt lane with a chequered finish line, two pigs racing (the back one mid-hop)
     rect(0, 0, W, H, '#14532D');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x * 3 + y * 5) % 11 === 0) put(x, y, '#1C6B3A');

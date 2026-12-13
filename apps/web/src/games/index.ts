@@ -38,6 +38,7 @@ export const WEB_GAMES: Record<string, WebGame> = {
   tressette: { load: () => import('./tressette'), italian: true, defaultCount: 4 },
   omaha: { load: () => import('./omaha'), defaultCount: 4 },
   burraco: { load: () => import('./burraco'), defaultCount: 4 },
+  impiccato: { load: () => import('./impiccato'), defaultCount: 1 },
 };
 
 const loaded = new Map<string, GameModule>();
