@@ -68,7 +68,7 @@ export function GameHeader({ title, subtitle, italian, rulesFor, extra }: { titl
 }
 
 /** Shared win / game-over overlay, sized to cover the table. */
-export function ResultOverlay({ outcome, detail, onAgain, againLabel }: { outcome: 'win' | 'loss' | 'draw' | 'coopWin'; detail?: ReactNode; onAgain?: () => void; againLabel?: string }) {
+export function ResultOverlay({ outcome, detail, onAgain, againLabel, heading }: { outcome: 'win' | 'loss' | 'draw' | 'coopWin'; detail?: ReactNode; onAgain?: () => void; againLabel?: string; heading?: string }) {
   const { t } = useI18n();
   const [count, setCount] = useState(9);
   const win = outcome === 'win' || outcome === 'coopWin';
@@ -84,8 +84,8 @@ export function ResultOverlay({ outcome, detail, onAgain, againLabel }: { outcom
     <div role="dialog" aria-modal="true" aria-labelledby="arc-result-title" className="anim-fade"
       style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'rgba(0,0,0,0.86)', textAlign: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
-        <h2 id="arc-result-title" style={{ fontSize: 44, lineHeight: 1.2, color: win || outcome === 'draw' ? 'var(--yellow)' : 'var(--red)', textShadow: `4px 4px 0 ${win || outcome === 'draw' ? 'var(--magenta)' : '#5A0A0A'}`, animation: 'a-blink 0.3s steps(1) 0s 4' }}>
-          {title}
+        <h2 id="arc-result-title" style={{ fontSize: heading ? 'clamp(20px, 5vw, 36px)' : 44, lineHeight: 1.2, color: win || outcome === 'draw' ? 'var(--yellow)' : 'var(--red)', textShadow: `4px 4px 0 ${win || outcome === 'draw' ? 'var(--magenta)' : '#5A0A0A'}`, animation: 'a-blink 0.3s steps(1) 0s 4' }}>
+          {heading ?? title}
         </h2>
         {detail && <div style={{ margin: 0, fontSize: 28 }}>{detail}</div>}
         {outcome === 'loss' && count > 0 && <p role="timer" className="pix" style={{ margin: 0, fontSize: 18 }}>{t('result.continue')} <span className="yellow">{count}</span></p>}

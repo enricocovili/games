@@ -42,6 +42,8 @@ export interface GameEngine<S = any, A = any, V = any, O = any> {
   teams?(n: number): Seat[][] | null;
   defaultOptions(n: number): O;
   setup(ctx: SetupCtx<O>): S;
+  /** Start another round with the same seats, carrying over game-specific state. */
+  rematch?(s: S, ctx: SetupCtx<O>): S;
   /** Seats that must act now (several for simultaneous phases, empty while pending/finished). */
   toAct(s: S): Seat[];
   /** Throws IllegalAction when the action is not allowed. */

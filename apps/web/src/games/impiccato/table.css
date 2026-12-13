@@ -18,6 +18,14 @@
 .imp-clue { grid-area: clue; align-self: end; }
 .imp-clue__label { display: block; margin-bottom: 6px; }
 .imp-clue h2 { font-size: clamp(12px, 2.4vw, 21px); line-height: 1.4; }
+.imp-board--choose { grid-template: 'art choose' auto / minmax(0, 0.8fr) minmax(0, 2fr); }
+.imp-choose { grid-area: choose; }
+.imp-choose h2 { font-size: clamp(14px, 2.4vw, 21px); line-height: 1.5; }
+.imp-choose p { margin: 8px 0 14px; }
+.imp-word-form { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 480px); margin-inline: auto; }
+.imp-choose .imp-word-form { margin-inline: 0; }
+.imp-word-form input { flex: 1 1 160px; width: 100%; }
+.imp-word-form .btn { flex: 1 0 auto; justify-content: center; }
 .imp-word { grid-area: word; display: flex; flex-wrap: wrap; gap: clamp(3px, 0.65vw, 6px); }
 .imp-slot {
   display: grid;
@@ -53,6 +61,7 @@
     gap: 10px 12px;
   }
   .imp-art { max-width: 130px; }
+  .imp-board--choose { grid-template: 'art' auto 'choose' auto / minmax(0, 1fr); }
   .imp-word { justify-content: center; }
   .imp-status { font-size: 22px; }
   .imp-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); }

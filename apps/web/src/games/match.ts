@@ -70,8 +70,9 @@ export function useLocalMatch(engine: GameEngine, players: PlayerInfo[], options
     const s = randomSeed();
     setSeed(s);
     rand.current = makeRand(s ^ 0x5bd1e995);
-    commit(engine.setup({ players, seed: s, options: options ?? engine.defaultOptions(players.length) }));
-  }, [engine, players, options, commit]);
+    const ctx = { players, seed: s, options: options ?? engine.defaultOptions(players.length) };
+    commit(engine.rematch ? engine.rematch(state, ctx) : engine.setup(ctx));
+  }, [engine, players, options, state, commit]);
 
   // Derived from the state only: stable across re-renders caused by local UI state (selection, hover, timers),
   // so tables' effects keyed on the view don't re-run and the engine isn't re-queried on every render.

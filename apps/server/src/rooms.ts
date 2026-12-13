@@ -114,7 +114,10 @@ export class Room {
     let b = 0;
     this.seats = this.seats.map((s) => s ?? { kind: 'bot', name: this.freeBotName(b++) });
     for (const s of this.seats) players.push({ name: s!.name, bot: s!.kind === 'bot' });
-    this.state = this.engine.setup({ players, seed: randomSeed(), options: this.engine.defaultOptions(this.count) });
+    const ctx = { players, seed: randomSeed(), options: this.engine.defaultOptions(this.count) };
+    this.state = this.state !== null && this.engine.rematch
+      ? this.engine.rematch(this.state, ctx)
+      : this.engine.setup(ctx);
     this.version++;
     this.broadcastRoom();
     this.broadcastState();
